@@ -4,10 +4,10 @@ Read a three-stock sample, look up a Korean issuer with MCP and compare financia
 
 ## Install the official Python client
 
-Python 3.9+ with the standard library. Start with [Google Colab](https://colab.research.google.com/github/balgun1051/kosmos-korean-stocks-examples/blob/main/quickstart.ipynb), import [the Postman collection](https://raw.githubusercontent.com/balgun1051/kosmos-korean-stocks-examples/main/KosMos.postman_collection.json), or install a [versioned release](https://github.com/balgun1051/kosmos-korean-stocks-examples/releases/tag/v1.0.0).
+Python 3.9+ with the standard library. Start with [Google Colab](https://colab.research.google.com/github/KosMosData/kosmos-korean-stocks-examples/blob/main/quickstart.ipynb), import [the Postman collection](https://raw.githubusercontent.com/KosMosData/kosmos-korean-stocks-examples/main/KosMos.postman_collection.json), or install a [versioned release](https://github.com/KosMosData/kosmos-korean-stocks-examples/releases/tag/v1.0.0).
 
 ```sh
-python3 -m pip install https://github.com/balgun1051/kosmos-korean-stocks-examples/releases/download/v1.0.0/kosmos_korean_stocks-1.0.0-py3-none-any.whl
+python3 -m pip install https://github.com/KosMosData/kosmos-korean-stocks-examples/releases/download/v1.0.0/kosmos_korean_stocks-1.0.0-py3-none-any.whl
 ```
 
 ```python
@@ -48,7 +48,7 @@ When a request returns 429, check the retry interval before trying again. A 403 
 ## Start without an account
 
 ```sh
-git clone https://github.com/balgun1051/kosmos-korean-stocks-examples.git
+git clone https://github.com/KosMosData/kosmos-korean-stocks-examples.git
 cd kosmos-korean-stocks-examples
 python3 stocks.py sample
 python3 stocks.py issuer 005930

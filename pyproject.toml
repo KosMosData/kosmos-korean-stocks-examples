@@ -14,7 +14,7 @@ dependencies = []
 [project.urls]
 Homepage = "https://kos-mos.kr/developers"
 Documentation = "https://kos-mos.kr/docs/rest/quickstart"
-Source = "https://github.com/balgun1051/kosmos-korean-stocks-examples"
+Source = "https://github.com/KosMosData/kosmos-korean-stocks-examples"
 
 [tool.setuptools]
 py-modules = ["kosmos_stocks"]
