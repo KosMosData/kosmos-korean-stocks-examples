@@ -42,7 +42,7 @@ When a request returns 429, check the retry interval before trying again. A 403 
 ### API clients and coding assistants
 
 * Run folder 01 in Postman without credentials. Import into a private workspace before trying the other folders. Keep the API key in a local environment value and leave its shared value empty.
-* Review [VS Code](mcp-vscode.json) or [Cursor](mcp-cursor.json) settings. Merge the server entry with existing MCP configuration. The issuer lookup uses public filing data. Only send a company name or code. [VS Code guide](https://code.visualstudio.com/docs/copilot/reference/mcp-configuration) · [Cursor guide](https://cursor.com/docs/context/mcp)
+* Review [VS Code](https://github.com/KosMosData/kosmos-korean-stocks-examples/blob/main/mcp-vscode.json) or [Cursor](https://github.com/KosMosData/kosmos-korean-stocks-examples/blob/main/mcp-cursor.json) settings. Merge the server entry with existing MCP configuration. The issuer lookup uses public filing data. Only send a company name or code. [VS Code guide](https://code.visualstudio.com/docs/copilot/reference/mcp-configuration) · [Cursor guide](https://cursor.com/docs/context/mcp)
 * [한국어 실습](https://kos-mos.kr/ko/developers?utm_source=kosmos_github) · 종목코드 앞의 0과 관측되지 않은 값을 그대로 유지하세요. 기준일과 연결·별도 기준을 확인한 뒤 회계 수치를 비교하세요.
 
 ## Start without an account
@@ -63,6 +63,27 @@ The second command sends an MCP initialization, a notification and a read-only `
 Add `https://kos-mos.kr/mcp/issuers` as a Streamable HTTP server. This directory requires no key. Try this prompt.
 
 > Look up 005930 with get_korean_issuer. Give the company, market at the reporting date, period_end, profile_url, attribution.citation and source_url. If there is no match, say so.
+
+### Claude Code, Gemini CLI and Codex
+
+Use one setup per client. The two read-only tools send stock codes or search terms to KosMos. Never put an API key in a prompt. Review the configuration before installing. [Privacy](https://kos-mos.kr/privacy)
+
+**Claude Code** · Add the company marketplace and install its issuer plugin.
+
+```text
+/plugin marketplace add KosMosData/kosmos-korean-stocks-examples
+/plugin install kosmos-korean-issuers@kosmos-data
+```
+
+**Gemini CLI** · Install from the source repository.
+
+```sh
+gemini extensions install https://github.com/KosMosData/kosmos-korean-stocks-examples.git
+```
+
+**Codex** · Merge [this TOML entry](https://github.com/KosMosData/kosmos-korean-stocks-examples/blob/main/mcp-codex.toml) into your local MCP settings. Keep your other server entries. Restart your client and check for `search_korean_issuers` and `get_korean_issuer`. A client may discover the separate paid stock server's OAuth settings. Skip that sign-in when using the public directory.
+
+Try asking in Korean or English. “Find 삼성전자 with search_korean_issuers on KOSPI, then check 005930 with get_korean_issuer. Cite the period end and original source.” If you see a different company, check the six-character code and market before continuing.
 
 ## Compare companies and read DART filings
 

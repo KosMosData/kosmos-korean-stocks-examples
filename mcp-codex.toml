@@ -1,0 +1,3 @@
+[mcp_servers.kosmos-issuers]
+url = "https://kos-mos.kr/mcp/issuers"
+enabled_tools = ["search_korean_issuers", "get_korean_issuer"]

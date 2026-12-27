@@ -1,0 +1,25 @@
+{
+  "name": "kosmos-korean-issuers",
+  "version": "1.0.0",
+  "description": "Find a Korean issuer by name or six-character code. Check the reporting period, market and public sources.",
+  "author": {
+    "name": "KosMos",
+    "url": "https://kos-mos.kr"
+  },
+  "homepage": "https://kos-mos.kr/docs/ai-tools/quickstart",
+  "keywords": [
+    "kospi",
+    "kosdaq",
+    "opendart",
+    "korean-stocks"
+  ],
+  "mcpServers": {
+    "kosmos-issuers": {
+      "type": "http",
+      "url": "https://kos-mos.kr/mcp/issuers"
+    }
+  },
+  "privacyPolicyUrl": "https://kos-mos.kr/privacy",
+  "supportUrl": "https://kos-mos.kr/contact",
+  "icon": "./.claude-plugin/icon.png"
+}

@@ -6,7 +6,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 _ORIGIN = "https://kos-mos.kr"
 _PROTOCOL = "2025-11-25"
 

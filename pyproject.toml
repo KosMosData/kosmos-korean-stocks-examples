@@ -4,14 +4,17 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kosmos-korean-stocks"
-version = "1.0.0"
+version = "1.0.1"
 description = "Official KosMos Python client for Korean stock data and public issuer MCP lookups"
 readme = "README.md"
 requires-python = ">=3.9"
 authors = [{ name = "KosMos" }]
 dependencies = []
+keywords = ["kospi", "kosdaq", "korean stocks", "opendart", "mcp"]
+classifiers = ["Programming Language :: Python :: 3", "Topic :: Office/Business :: Financial", "Operating System :: OS Independent"]
 
 [project.urls]
+Support = "https://kos-mos.kr/contact"
 Homepage = "https://kos-mos.kr/developers"
 Documentation = "https://kos-mos.kr/docs/rest/quickstart"
 Source = "https://github.com/KosMosData/kosmos-korean-stocks-examples"
