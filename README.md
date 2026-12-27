@@ -78,7 +78,7 @@ Use one setup per client. The two read-only tools send stock codes or search ter
 **Gemini CLI** · Install from the source repository.
 
 ```sh
-gemini extensions install https://github.com/KosMosData/kosmos-korean-stocks-examples.git
+gemini extensions install https://github.com/KosMosData/kosmos-korean-stocks-examples.git --ref main
 ```
 
 **Codex** · Merge [this TOML entry](https://github.com/KosMosData/kosmos-korean-stocks-examples/blob/main/mcp-codex.toml) into your local MCP settings. Keep your other server entries. Restart your client and check for `search_korean_issuers` and `get_korean_issuer`. A client may discover the separate paid stock server's OAuth settings. Skip that sign-in when using the public directory.
