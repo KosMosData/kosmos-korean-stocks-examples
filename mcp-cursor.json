@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "kosmos-korean-stocks": {
+      "url": "https://kos-mos.kr/mcp/issuers"
+    }
+  }
+}

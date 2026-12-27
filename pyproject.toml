@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kosmos-korean-stocks"
+version = "1.0.0"
+description = "Official KosMos Python client for Korean stock data and public issuer MCP lookups"
+readme = "README.md"
+requires-python = ">=3.9"
+authors = [{ name = "KosMos" }]
+dependencies = []
+
+[project.urls]
+Homepage = "https://kos-mos.kr/developers"
+Documentation = "https://kos-mos.kr/docs/rest/quickstart"
+Source = "https://github.com/balgun1051/kosmos-korean-stocks-examples"
+
+[tool.setuptools]
+py-modules = ["kosmos_stocks"]

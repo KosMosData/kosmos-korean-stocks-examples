@@ -1,0 +1,552 @@
+{
+  "info": {
+    "name": "KosMos Korean Stocks",
+    "description": "Start with folder 01 without a key. Fork or import into your own private workspace. Set KOSMOS_API_KEY in a local, unshared environment only. Never save tokens or private responses in this collection. https://kos-mos.kr/developers?utm_source=kosmos_postman",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "code",
+      "value": "005930",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 · No key · Fixed sample and public MCP",
+      "item": [
+        {
+          "name": "Three-stock exercise",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "https://kos-mos.kr/examples/stock-observations.json",
+              "protocol": "https",
+              "host": [
+                "kos-mos",
+                "kr"
+              ],
+              "path": [
+                "examples",
+                "stock-observations.json"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP response\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Response contract\", () => { pm.expect(pm.response.json().results.length).to.equal(3); });"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Initialize MCP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "MCP-Protocol-Version",
+                "value": "2025-11-25"
+              }
+            ],
+            "url": {
+              "raw": "https://kos-mos.kr/mcp/issuers",
+              "protocol": "https",
+              "host": [
+                "kos-mos",
+                "kr"
+              ],
+              "path": [
+                "mcp",
+                "issuers"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"method\": \"initialize\",\n  \"id\": 1,\n  \"params\": {\n    \"protocolVersion\": \"2025-11-25\",\n    \"capabilities\": {},\n    \"clientInfo\": {\n      \"name\": \"kosmos-postman\",\n      \"version\": \"1.0\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP response\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Ready",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "MCP-Protocol-Version",
+                "value": "2025-11-25"
+              }
+            ],
+            "url": {
+              "raw": "https://kos-mos.kr/mcp/issuers",
+              "protocol": "https",
+              "host": [
+                "kos-mos",
+                "kr"
+              ],
+              "path": [
+                "mcp",
+                "issuers"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"method\": \"notifications/initialized\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP response\", () => pm.response.to.have.status(202));"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Get Korean issuer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "MCP-Protocol-Version",
+                "value": "2025-11-25"
+              }
+            ],
+            "url": {
+              "raw": "https://kos-mos.kr/mcp/issuers",
+              "protocol": "https",
+              "host": [
+                "kos-mos",
+                "kr"
+              ],
+              "path": [
+                "mcp",
+                "issuers"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"method\": \"tools/call\",\n  \"id\": 2,\n  \"params\": {\n    \"name\": \"get_korean_issuer\",\n    \"arguments\": {\n      \"code\": \"{{code}}\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP response\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Response contract\", () => { pm.expect(pm.response.json().result.structuredContent.results).to.be.an(\"array\"); });"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 · Personal Stocks Basic · Local key required",
+      "item": [
+        {
+          "name": "Compare balance sheets",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "https://kos-mos.kr/api/v1/research/fundamentals?symbols=005930,000660",
+              "protocol": "https",
+              "host": [
+                "kos-mos",
+                "kr"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "research",
+                "fundamentals"
+              ],
+              "query": [
+                {
+                  "key": "symbols",
+                  "value": "005930,000660"
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{KOSMOS_API_KEY}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP response\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Filings by stock code",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "https://kos-mos.kr/api/v1/filings/index?ticker={{code}}",
+              "protocol": "https",
+              "host": [
+                "kos-mos",
+                "kr"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "filings",
+                "index"
+              ],
+              "query": [
+                {
+                  "key": "ticker",
+                  "value": "{{code}}"
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{KOSMOS_API_KEY}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP response\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Daily coverage",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "https://kos-mos.kr/api/v1/daily/coverage?edition=recent",
+              "protocol": "https",
+              "host": [
+                "kos-mos",
+                "kr"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "daily",
+                "coverage"
+              ],
+              "query": [
+                {
+                  "key": "edition",
+                  "value": "recent"
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{KOSMOS_API_KEY}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP response\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 · Real-time access required",
+      "item": [
+        {
+          "name": "Snapshot",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "https://kos-mos.kr/market/kr/v1/snapshot/{{code}}?depth=10",
+              "protocol": "https",
+              "host": [
+                "kos-mos",
+                "kr"
+              ],
+              "path": [
+                "market",
+                "kr",
+                "v1",
+                "snapshot",
+                "{{code}}"
+              ],
+              "query": [
+                {
+                  "key": "depth",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Current observations may expire outside the session.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{KOSMOS_API_KEY}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP response\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Minute bars",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "https://kos-mos.kr/market/kr/v1/bars/{{code}}?interval=1m&state=final",
+              "protocol": "https",
+              "host": [
+                "kos-mos",
+                "kr"
+              ],
+              "path": [
+                "market",
+                "kr",
+                "v1",
+                "bars",
+                "{{code}}"
+              ],
+              "query": [
+                {
+                  "key": "interval",
+                  "value": "1m"
+                },
+                {
+                  "key": "state",
+                  "value": "final"
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{KOSMOS_API_KEY}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP response\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        }
+      ]
+    }
+  ]
+}

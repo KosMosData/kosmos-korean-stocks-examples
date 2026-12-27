@@ -2,6 +2,49 @@
 
 Read a three-stock sample, look up a Korean issuer with MCP and compare financial statements with [KosMos](https://kos-mos.kr/docs/client-libraries?utm_source=kosmos_github&utm_campaign=stock_starter). Python 3.9+ works without extra packages.
 
+## Install the official Python client
+
+Python 3.9+ with the standard library. Start with [Google Colab](https://colab.research.google.com/github/balgun1051/kosmos-korean-stocks-examples/blob/main/quickstart.ipynb), import [the Postman collection](https://raw.githubusercontent.com/balgun1051/kosmos-korean-stocks-examples/main/KosMos.postman_collection.json), or install a [versioned release](https://github.com/balgun1051/kosmos-korean-stocks-examples/releases/tag/v1.0.0).
+
+```sh
+python3 -m pip install https://github.com/balgun1051/kosmos-korean-stocks-examples/releases/download/v1.0.0/kosmos_korean_stocks-1.0.0-py3-none-any.whl
+```
+
+```python
+from kosmos_stocks import Client
+client = Client()
+print([r["code"] for r in client.sample()["results"]])
+print(client.issuer("005930")["results"])
+print(client.search("삼성전자", market="KOSPI")["results"])
+```
+
+The sample and issuer directory work without a key. For personal use, [get a free key](https://kos-mos.kr/signup?view=trial-en-005930&utm_source=kosmos_github) and activate Stocks Basic. Set `KOSMOS_API_KEY` privately in your environment before starting Python. Keep stock codes as text.
+
+```python
+from kosmos_stocks import Client, KosMosError
+
+client = Client()
+try:
+    for row in client.fundamentals("005930", "000660")["results"]:
+        print(row["code"], row["period_end"], row["basis"], row["balance_check"])
+except KosMosError as error:
+    print(error.status, error.retry_after)
+```
+
+| Call | Result |
+| --- | --- |
+| `client.filings("005930")` | First page from the publication day |
+| `client.daily("005930", start, end)` | Recent daily bars with ISO dates inside the available window |
+| `client.snapshot("005930")` | Real-time access required. Observations can expire. |
+
+When a request returns 429, check the retry interval before trying again. A 403 indicates an access decision. Check [plans](https://kos-mos.kr/pricing?utm_source=kosmos_github) and [data checks](https://kos-mos.kr/data-quality?utm_source=kosmos_github). The client does not purchase access or replay requests automatically.
+
+### API clients and coding assistants
+
+* Run folder 01 in Postman without credentials. Import into a private workspace before trying the other folders. Keep the API key in a local environment value and leave its shared value empty.
+* Review [VS Code](mcp-vscode.json) or [Cursor](mcp-cursor.json) settings. Merge the server entry with existing MCP configuration. The issuer lookup uses public filing data. Only send a company name or code. [VS Code guide](https://code.visualstudio.com/docs/copilot/reference/mcp-configuration) · [Cursor guide](https://cursor.com/docs/context/mcp)
+* [한국어 실습](https://kos-mos.kr/ko/developers?utm_source=kosmos_github) · 종목코드 앞의 0과 관측되지 않은 값을 그대로 유지하세요. 기준일과 연결·별도 기준을 확인한 뒤 회계 수치를 비교하세요.
+
 ## Start without an account
 
 ```sh
