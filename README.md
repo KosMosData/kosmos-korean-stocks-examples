@@ -4,9 +4,9 @@ Read a three-stock sample, look up a Korean issuer with MCP and compare financia
 
 ### [Compare reporting dates in Colab · 공시 기준일 비교하기](https://colab.research.google.com/github/KosMosData/kosmos-korean-stocks-examples/blob/main/quickstart.ipynb)
 
-Do two Korean companies report for the same date? Pick Samsung Electronics, SK hynix or Oricom and check it against another company using the public filing directory. You’ll see each code, the market at filing, the reporting period end and the original source. No KosMos account or key needed.
+Do two Korean companies report for the same date? Pick Samsung Electronics, SK hynix or Oricom and check it against another company using the public filing directory. The first three code cells show the stock codes, markets at filing, period ends and public sources without a KosMos account or key. Open **Daily closes** for your selection. If both dates match, **Compare both companies** takes the pair to the web app in the same order. Sign in and activate free personal Stocks Basic to run the web queries.
 
-삼성전자·SK하이닉스·오리콤 중 한 곳을 골라 다른 한 곳과 공시 기준일을 비교하세요. KosMos 가입 없이 종목코드, 공시 기준 시장, 보고기간 말일과 출처를 확인할 수 있습니다. 선택한 회사의 재무 요약은 개인용 Stocks Basic에서 무료로 이어서 볼 수 있습니다.
+삼성전자·SK하이닉스·오리콤 중 한 곳을 골라 다른 한 곳과 공시 기준일을 비교하세요. KosMos 가입 없이 종목코드, 공시 기준 시장, 보고기간 말일과 출처를 확인할 수 있습니다. 첫 세 코드 셀을 실행하면 선택한 회사의 **일별 종가** 링크가 나옵니다. 두 회사의 보고기간 말일이 같으면 **두 회사 비교**에서 선택한 순서 그대로 이어서 볼 수 있습니다. 웹 조회는 로그인 후 개인용 무료 Stocks Basic을 활성화하면 됩니다.
 
 ### What’s the latest published close? · 마지막 발행일의 종가 조회
 
@@ -80,7 +80,7 @@ When a request returns 429, check the retry interval before trying again. A 403 
 
 * Run folder 01 in Postman without credentials. Import into a private workspace before trying the other folders. Keep the API key in a local environment value and leave its shared value empty.
 * Review [VS Code](https://github.com/KosMosData/kosmos-korean-stocks-examples/blob/main/mcp-vscode.json) or [Cursor](https://github.com/KosMosData/kosmos-korean-stocks-examples/blob/main/mcp-cursor.json) settings. Merge the server entry with existing MCP configuration. The issuer lookup uses public filing data. Only send a company name or code. [VS Code guide](https://code.visualstudio.com/docs/copilot/reference/mcp-configuration) · [Cursor guide](https://cursor.com/docs/context/mcp)
-* [한국어 실습](https://kos-mos.kr/ko/developers?utm_source=kosmos_github) · 종목코드 앞의 0과 관측되지 않은 값을 그대로 유지하세요. 기준일과 연결·별도 기준을 확인한 뒤 회계 수치를 비교하세요.
+* [한국어 실습](https://kos-mos.kr/ko/developers?utm_source=kosmos_github&utm_campaign=stock_starter) · 종목코드 앞의 0과 관측되지 않은 값을 그대로 유지하세요. 기준일과 연결·별도 기준을 확인한 뒤 회계 수치를 비교하세요.
 
 ## Try Postman without a key · 키 없이 Postman으로 시작하기
 
