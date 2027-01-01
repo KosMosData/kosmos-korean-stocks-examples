@@ -38,6 +38,8 @@ def request(path, *, private=False, rpc=None):
             return None
         if rpc and reply.status != 200:
             raise ValueError("Expected MCP response")
+        if private and path.startswith("/api/v1/reference/tickers/") and reply.status != 200:
+            raise ValueError("Expected a complete issuer profile")
         return json.load(reply)
 
 
@@ -51,6 +53,27 @@ def sample():
         if price is not None and close is not None and float(close) > 0:
             change = f"{(float(price) / float(close) - 1) * 100:+.2f}%"
         print(row["code"], row["name"], price if price is not None else "N/A", change, sep=" | ")
+
+
+def profile(code):
+    """One explicit request to the same issuer overview used by the web trial."""
+    data = request("/api/v1/reference/tickers/" + code, private=True)
+    row = data.get("result") if isinstance(data, dict) else None
+    if (not isinstance(row, dict) or row.get("code") != code
+            or row.get("market") not in ("KOSPI", "KOSDAQ")
+            or row.get("profile_url") != "/quote/" + code
+            or data.get("source_url") != "https://opendart.fss.or.kr/disclosureinfo/fnltt/dwld/main.do"):
+        raise ValueError("Unexpected issuer")
+    for field in ("name", "industry_name", "period_end"):
+        value = row.get(field)
+        if not isinstance(value, str) or not value.strip() or not value.isprintable():
+            raise ValueError("Missing issuer detail")
+    if date.fromisoformat(row["period_end"]).isoformat() != row["period_end"]:
+        raise ValueError("Invalid reporting date")
+    print("Stock code | Company | Market at filing | Industry | Period end")
+    print(code, row["name"], row["market"], row["industry_name"], row["period_end"], sep=" | ")
+    print("KosMos", ORIGIN + row["profile_url"])
+    print("FSS OpenDART", data["source_url"])
 
 
 def compare():
@@ -158,6 +181,9 @@ def issuer(code=None, *, query=None, market=None):
         print(f"English  {ORIGIN}/signup?view=trial-en-issuer-{symbol}")
         print(f"한국어   {ORIGIN}/ko/signup?view=trial-ko-issuer-{symbol}")
 
+        print("With your app key · 앱 키로 같은 기업 조회 (KOSMOS_API_KEY)")
+        print(f"python3 -I stocks.py profile {symbol}")
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -166,6 +192,8 @@ def main():
         sub = tasks.add_parser(task)
         if task in ("issuer", "filings", "snapshot"):
             sub.add_argument("code", nargs="?", default="005930")
+    detail = tasks.add_parser("profile", help="Look up one filing profile with your Stocks Basic app key")
+    detail.add_argument("code", help="Six-character stock code from search or issuer")
     search = tasks.add_parser("search", help="Find a public company by name or stock code (no key)")
     search.add_argument("query", help="Public company name or code only. Do not enter credentials.")
     search.add_argument("--market", choices=("KOSPI", "KOSDAQ"), type=str.upper)
@@ -178,6 +206,8 @@ def main():
         compare()
     elif args.task == "issuer":
         issuer(args.code)
+    elif args.task == "profile":
+        profile(args.code)
     elif args.task == "search":
         query = unicodedata.normalize("NFKC", args.query).strip()
         if (not any(c.isalnum() for c in query) or len(query.encode("utf-16-le")) > 128

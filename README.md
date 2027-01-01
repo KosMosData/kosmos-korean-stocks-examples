@@ -149,6 +149,20 @@ Run these from a checkout of the repository. The standalone `stocks.py` script u
 
 The sample is a **fixed file**. Two rows have a price and one has no observation. The last row stays in the result with `N/A`. The percentage uses the previous close as the denominator.
 
+### Use your app key for the company you found · 같은 기업을 앱 키로 조회하기
+
+A single match prints an optional `profile` command. After activating free personal Stocks Basic, set `KOSMOS_API_KEY` in your local environment. Run the printed command to check the industry and reporting period with **one** [issuer overview request](https://kos-mos.kr/docs/rest/issuer-overview). The search itself never sends your key.
+
+검색 결과가 한 곳이면 그 기업의 `profile` 명령이 표시됩니다. 개인용 무료 Stocks Basic을 활성화하고 앱 키를 로컬 환경 변수 `KOSMOS_API_KEY`에 설정하세요. 아래 예시는 SK하이닉스입니다. 다른 기업은 검색 결과에 나온 여섯 문자를 그대로 쓰세요. [기업 정보 API](https://kos-mos.kr/ko/docs/rest/issuer-overview)를 한 번 호출해 공시 당시 업종과 보고기간 말일을 확인합니다.
+
+```sh
+python3 -I stocks.py profile 000660
+```
+
+Check that the returned code is `000660` for SK hynix. For a missing profile (404), check the code and filing coverage. Never paste your key into the command or a public issue.
+
+SK하이닉스라면 결과 첫 열이 `000660`인지 확인하세요. 404가 나오면 코드와 공시 수록 범위를 확인하세요. 키를 명령이나 공개 문의에 붙여 넣지 마세요.
+
 ### Connect an MCP client
 
 Add `https://kos-mos.kr/mcp/issuers` as a Streamable HTTP server. This directory requires no key. Try this prompt.
@@ -205,6 +219,7 @@ If a request fails, check the key for 401, dataset access for 403 and data avail
 - `python3 stocks.py search "오리콤" --market KOSDAQ`으로 종목코드 `010470`을 찾을 수 있습니다. 공개된 기업명이나 종목코드만 입력하세요.
 - `삼성`처럼 여러 기업이 검색되면 전체 건수와 최대 5개 후보가 나옵니다. 이름을 더 입력하거나 원하는 종목의 코드로 조회하세요. 한 곳으로 좁혀지면 해당 기업의 무료 실습 링크가 나옵니다. 실습은 로그인 후 개인용 Stocks Basic을 활성화하면 됩니다.
 - 공시 당시 시장과 현재 상장 상태는 다를 수 있습니다. 검색 결과가 없으면 먼저 공시 수록 범위와 코드 앞자리의 0을 확인하세요.
+- 오리콤을 찾았다면 앱 키를 설정한 뒤 `python3 -I stocks.py profile 010470`으로 같은 기업의 업종과 공시 기준일을 조회하세요.
 - `sample`로 고정 예시 3종목의 등락률을 계산합니다. 전일 종가나 관측값이 없으면 해당 행을 남기고 `N/A`를 표시합니다.
 - `issuer 005930`으로 삼성전자의 공시 기준 시장, 보고 기준일, 회사 페이지와 금융감독원 OpenDART 출처를 확인합니다. 검색, 코드 조회, 고정 예시는 모두 가입이나 키 없이 실행할 수 있습니다.
 - [무료 개인용 키](https://kos-mos.kr/ko/signup?view=keys)를 발급한 뒤 위 Bash 예제를 실행하면 `compare`로 삼성전자와 SK하이닉스의 재무 기준을 대조하고 `filings 005930`으로 해당 발행일의 공시 원문을 찾습니다. [Python과 공시 조회](https://kos-mos.kr/ko/docs/rest/quickstart#python-filings)에서 요청과 응답을 확인하세요.

@@ -67,6 +67,7 @@ class StocksTest(unittest.TestCase):
             for part in ("000660", "SK하이닉스", "KOSPI", "2026-09-30", "https://kos-mos.kr/quote/000660",
                          "trial-en-issuer-000660", "trial-ko-issuer-000660", directory()["source_url"]):
                 self.assertIn(part, text)
+            self.assertIn("python3 -I stocks.py profile 000660", text)
             self.assertEqual(text.count("KosMos (https://kos-mos.kr)"), 1)
 
     def test_market_suffix_and_korean_exchange_prefix(self):
@@ -81,12 +82,14 @@ class StocksTest(unittest.TestCase):
         self.assertEqual(self.params, dict(name="get_korean_issuer", arguments={"code": "0120G0"}))
         self.assertIn("trial-ko-issuer-0120G0", text)
         self.assertNotIn("005930", text)
+        self.assertIn("python3 -I stocks.py profile 0120G0", text)
 
     def test_narrow_or_retry_without_selecting(self):
         for count in (0, 2, 35):
             rows = [dict(company(f"{i:06}"), name=f"Demo {i}") for i in range(min(count, 5))]
             text = self.cli(dict(directory(*rows), total=count), "search", "Demo")
             self.assertNotIn("signup", text)
+            self.assertNotIn("stocks.py profile", text)
             self.assertEqual(text.count("https://kos-mos.kr/quote/"), len(rows))
             self.assertIn("KosMos (https://kos-mos.kr)", text)
             if count > 5:
@@ -105,6 +108,62 @@ class StocksTest(unittest.TestCase):
     def test_invalid_input_never_contacts_server(self):
         for name in ("", " ", "5930", "X" * 65, "a@example.invalid", "Bearer test-value"):
             self.assertFalse(self.cli(None, "search", name, ok=False))
+
+
+class ProfileTest(unittest.TestCase):
+    """Public search stays public until the user explicitly requests a REST lookup."""
+
+    def invoke(self, *codes, packet=None, key="local-test", status=200, ok=True):
+        capture, errors = io.StringIO(), io.StringIO()
+        with patch.object(OpenerDirector, "open", return_value=reply(packet, status)) as http, \
+                patch.dict(os.environ, KOSMOS_API_KEY=key), \
+                patch.object(sys, "argv", ["stocks.py", "profile", *codes]), \
+                redirect_stdout(capture), redirect_stderr(errors):
+            if ok:
+                stocks.main()
+            else:
+                with self.assertRaises((SystemExit, ValueError, KeyError, TypeError)):
+                    stocks.main()
+        text = capture.getvalue()
+        self.assertNotIn("local-test", text + errors.getvalue())
+        if not ok:
+            self.assertEqual(text, "")
+        return http.call_args_list, text
+
+    def packet(self, code):
+        row = dict(company(code), industry_name="반도체 제조업", profile_url="/quote/" + code)
+        if code == "0120G0":
+            row.update(name="삼양바이오팜", industry_name="의약품 제조업", english_name=None)
+        return dict(result=row, source_url=directory()["source_url"])
+
+    def test_one_authenticated_request_keeps_selected_code(self):
+        for code in ("000660", "0120G0"):
+            calls, text = self.invoke(code, packet=self.packet(code))
+            self.assertEqual(len(calls), 1)
+            req = calls[0].args[0]
+            self.assertEqual(req.get_method(), "GET")
+            self.assertEqual(req.full_url, "https://kos-mos.kr/api/v1/reference/tickers/" + code)
+            self.assertEqual(req.get_header("Authorization"), "Bearer local-test")
+            name, industry = ("SK하이닉스", "반도체 제조업") if code == "000660" else ("삼양바이오팜", "의약품 제조업")
+            for field in (code, name, "KOSPI", industry, "2026-09-30",
+                          "https://kos-mos.kr/quote/" + code, directory()["source_url"]):
+                self.assertIn(field, text)
+
+    def test_requires_explicit_code_and_key(self):
+        for args in ((), ("660",), ("005930.KS",), ("000660", "005930"), ("0120G0?",)):
+            self.assertEqual(self.invoke(*args, ok=False)[0], [])
+        self.assertEqual(self.invoke("000660", key="", ok=False)[0], [])
+
+    def test_mismatched_or_incomplete_profile_is_not_success(self):
+        packet = self.packet("000660")
+        bad = [None, [], {}, dict(packet, result=None), dict(packet, source_url="https://example.invalid")]
+        for field, value in (("code", "005930"), ("period_end", "2026-02-29"),
+                             ("profile_url", "/quote/005930"), ("name", "Invalid\nname"),
+                             ("market", "OTHER"), ("industry_name", None)):
+            bad.append(dict(packet, result={**packet["result"], field: value}))
+        for data in bad:
+            self.assertEqual(len(self.invoke("000660", packet=data, ok=False)[0]), 1)
+        self.assertEqual(len(self.invoke("000660", packet=packet, status=202, ok=False)[0]), 1)
 
 
 if __name__ == "__main__":
