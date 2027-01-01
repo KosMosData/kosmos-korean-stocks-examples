@@ -1,6 +1,6 @@
 # Korean stocks in Python · 한국 주식 데이터 실습
 
-Read a three-stock sample, look up a Korean issuer with MCP and compare financial statements with [KosMos](https://kos-mos.kr/docs/client-libraries?utm_source=kosmos_github&utm_campaign=stock_starter). Python 3.9+ works without extra packages.
+Read a three-stock sample, look up a Korean issuer with MCP and compare financial statements with [KosMos](https://kos-mos.kr/developers?utm_source=kosmos_github&utm_campaign=stock_starter). Python 3.9+ works without extra packages.
 
 ### [Compare reporting dates in Colab · 공시 기준일 비교하기](https://colab.research.google.com/github/KosMosData/kosmos-korean-stocks-examples/blob/main/quickstart.ipynb)
 
@@ -8,13 +8,34 @@ Do two Korean companies report for the same date? Pick Samsung Electronics, SK h
 
 삼성전자·SK하이닉스·오리콤 중 한 곳을 골라 다른 한 곳과 공시 기준일을 비교하세요. KosMos 가입 없이 종목코드, 공시 기준 시장, 보고기간 말일과 출처를 확인할 수 있습니다. 선택한 회사의 재무 요약은 개인용 Stocks Basic에서 무료로 이어서 볼 수 있습니다.
 
-## Install the official Python client
+## Run the Python examples · Python 실습
 
-Python 3.9+ with the standard library. Import [the Postman collection](https://raw.githubusercontent.com/KosMosData/kosmos-korean-stocks-examples/main/KosMos.postman_collection.json), or install a [versioned release](https://github.com/KosMosData/kosmos-korean-stocks-examples/releases/tag/v1.0.0).
+Open a **new, empty folder**. If you already use `StocksClient`, keep its environment. Both clients import as `kosmos_stocks`, so install this example’s `Client` in a separate environment. You can skip setup in Colab.
+
+새 빈 폴더에서 시작하세요. 기존 SDK의 `StocksClient`와 이 실습의 `Client`는 모듈 이름이 같습니다. 기존 설치를 그대로 두고 아래처럼 실습용 가상환경을 만드세요. Colab에서는 설치 단계를 건너뜁니다.
+
+**macOS · Linux**
 
 ```sh
+python3 -m venv .venv-kosmos
+. .venv-kosmos/bin/activate
 python3 -m pip install https://github.com/KosMosData/kosmos-korean-stocks-examples/releases/download/v1.0.0/kosmos_korean_stocks-1.0.0-py3-none-any.whl
 ```
+
+**Windows · PowerShell**
+
+Download `kosmos_korean_stocks-1.0.0-py3-none-any.whl` from [Release v1.0.0](https://github.com/KosMosData/kosmos-korean-stocks-examples/releases/tag/v1.0.0) into the same folder. 배포 페이지의 Assets에서 위 파일을 실습 폴더에 내려받으세요.
+
+```powershell
+py -3 -m venv .venv-kosmos
+.\.venv-kosmos\Scripts\python.exe -I -m pip install --no-index .\kosmos_korean_stocks-1.0.0-py3-none-any.whl
+```
+
+**First request · 첫 조회**
+
+Save the next block as `example.py`. In the same terminal, run `python3 -I example.py` on macOS or Linux, or `.\.venv-kosmos\Scripts\python.exe -I example.py` on Windows. On macOS or Linux, use the activation line again when opening a new terminal.
+
+아래 예제를 `example.py`로 저장하고 같은 터미널에서 운영체제에 맞는 명령으로 실행하세요. 고정 샘플 3종목을 확인한 뒤 삼성전자 코드를 직접 조회하고 이름으로 검색합니다. [한국어 설치 안내](https://kos-mos.kr/ko/developers?utm_source=kosmos_github&utm_campaign=stock_starter#python-setup)
 
 ```python
 from kosmos_stocks import Client
@@ -51,7 +72,13 @@ When a request returns 429, check the retry interval before trying again. A 403 
 * Review [VS Code](https://github.com/KosMosData/kosmos-korean-stocks-examples/blob/main/mcp-vscode.json) or [Cursor](https://github.com/KosMosData/kosmos-korean-stocks-examples/blob/main/mcp-cursor.json) settings. Merge the server entry with existing MCP configuration. The issuer lookup uses public filing data. Only send a company name or code. [VS Code guide](https://code.visualstudio.com/docs/copilot/reference/mcp-configuration) · [Cursor guide](https://cursor.com/docs/context/mcp)
 * [한국어 실습](https://kos-mos.kr/ko/developers?utm_source=kosmos_github) · 종목코드 앞의 0과 관측되지 않은 값을 그대로 유지하세요. 기준일과 연결·별도 기준을 확인한 뒤 회계 수치를 비교하세요.
 
-## Start without an account
+## Try Postman without a key · 키 없이 Postman으로 시작하기
+
+[Import the collection](https://raw.githubusercontent.com/KosMosData/kosmos-korean-stocks-examples/main/KosMos.postman_collection.json) into a private workspace. In folder 01, send **Initialize MCP → Ready → Get Korean issuer**. Open **Visualize** on the last response. Check the reporting period and use the English or Korean link to try the same issuer in Stocks Basic.
+
+개인 워크스페이스에 컬렉션을 가져오세요. 01 폴더에서 위 세 요청을 순서대로 보내고 마지막 응답의 **Visualize**를 여세요. 종목코드와 보고기간 말일을 확인한 뒤 같은 기업으로 무료 API를 시작할 수 있습니다.
+
+## Run the command line example without an account
 
 ```sh
 git clone https://github.com/KosMosData/kosmos-korean-stocks-examples.git

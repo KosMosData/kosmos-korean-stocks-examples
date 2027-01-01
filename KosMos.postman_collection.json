@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "KosMos Korean Stocks",
-    "description": "Start with folder 01 without a key. Fork or import into your own private workspace. Set KOSMOS_API_KEY in a local, unshared environment only. Never save tokens or private responses in this collection. https://kos-mos.kr/developers?utm_source=kosmos_postman",
+    "description": "**No key needed · 가입 없이 기업 확인**\n\nSet the local collection variable `code` as text, e.g. `000660` or `0120G0`. Send **Initialize MCP → Ready → Get Korean issuer** in folder 01. Open **Visualize** on the last response to check the company, filing market and period end. Follow the link for that company to try personal Stocks Basic. The three-stock exercise is a separate fixed sample.\n\n컬렉션 변수 `code`의 로컬 값에 `000660` 또는 `0120G0`처럼 앞자리 0과 영문자를 유지해 입력하세요. 01 폴더에서 **Initialize MCP → Ready → Get Korean issuer** 순서로 보내세요. 마지막 응답의 **Visualize**에서 기업명, 공시 기준 시장과 보고기간 말일을 확인하고 같은 회사의 무료 개인용 API로 이어갈 수 있습니다. 첫 번째 3종목 연습은 고정 예시입니다.\n\nStart with folder 01 without a key. Fork or import into your own private workspace. Set KOSMOS_API_KEY in a local, unshared environment only. Never save tokens or private responses in this collection. https://kos-mos.kr/developers?utm_source=kosmos_postman\n\n키를 쓰는 실습은 개인 비공개 워크스페이스의 공유되지 않는 로컬 환경에서만 진행하세요.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -209,7 +209,7 @@
                 "issuers"
               ]
             },
-            "description": "",
+            "description": "**No key needed · 가입 없이 기업 확인**\n\nSet the local collection variable `code` as text, e.g. `000660` or `0120G0`. Send **Initialize MCP → Ready → Get Korean issuer** in folder 01. Open **Visualize** on the last response to check the company, filing market and period end. Follow the link for that company to try personal Stocks Basic. The three-stock exercise is a separate fixed sample.\n\n컬렉션 변수 `code`의 로컬 값에 `000660` 또는 `0120G0`처럼 앞자리 0과 영문자를 유지해 입력하세요. 01 폴더에서 **Initialize MCP → Ready → Get Korean issuer** 순서로 보내세요. 마지막 응답의 **Visualize**에서 기업명, 공시 기준 시장과 보고기간 말일을 확인하고 같은 회사의 무료 개인용 API로 이어갈 수 있습니다. 첫 번째 3종목 연습은 고정 예시입니다.",
             "auth": {
               "type": "noauth"
             },
@@ -230,7 +230,50 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"HTTP response\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Response contract\", () => { pm.expect(pm.response.json().result.structuredContent.results).to.be.an(\"array\"); });"
+                  "",
+                  "const code = pm.variables.get(\"code\");",
+                  "let packet;",
+                  "try { packet = pm.response.json(); } catch (_) { /* No JSON on some HTTP errors. */ }",
+                  "const data = packet?.result?.structuredContent;",
+                  "const row = data?.results?.[0];",
+                  "const site = \"https://kos-mos.kr\";",
+                  "const source = \"https://opendart.fss.or.kr/disclosureinfo/fnltt/dwld/main.do\";",
+                  "const citation = \"KosMos (\" + site + \")\";",
+                  "const day = row?.period_end;",
+                  "const validDay = typeof day === \"string\" && /^\\d{4}-\\d{2}-\\d{2}$/.test(day) &&",
+                  "    Number.isFinite(Date.parse(day)) && new Date(day).toISOString().slice(0, 10) === day;",
+                  "const match = pm.response.code === 200 && packet?.id === 2 && !packet.error &&",
+                  "    !packet.result?.isError && data?.total === 1 && Array.isArray(data.results) &&",
+                  "    data.results.length === 1 && typeof code === \"string\" && /^[0-9A-Z]{6}$/.test(code) &&",
+                  "    row?.code === code && typeof row.name === \"string\" && row.name.trim().length > 0 &&",
+                  "    [\"KOSPI\", \"KOSDAQ\"].includes(row.market) && validDay &&",
+                  "    row.profile_url === site + \"/quote/\" + code && data.source_url === source &&",
+                  "    data.attribution?.citation === citation;",
+                  "",
+                  "pm.test(\"One matching issuer, filing date and sources / 기업·기준일·출처 확인\", () => {",
+                  "    pm.expect(Boolean(match)).to.equal(true);",
+                  "});",
+                  "",
+                  "if (match) {",
+                  "    pm.visualizer.set(`",
+                  "      <h2>{{name}} · {{code}}</h2>",
+                  "      <p>Market at filing / 공시 기준 시장 <b>{{market}}</b></p>",
+                  "      <p>Reporting period end / 보고기간 말일 <b>{{day}}</b></p>",
+                  "      <p><a href=\"{{profile}}\">{{citation}}</a> · <a href=\"{{source}}\">FSS OpenDART</a></p>",
+                  "      <h3>Try the free company API for {{code}} · 같은 기업으로 무료 API 시작</h3>",
+                  "      <p>Sign up → Keys → Activate personal Stocks Basic. Open the link or copy its URL.</p>",
+                  "      <p>가입 → Keys → 개인용 Stocks Basic 활성화. 링크가 열리지 않으면 주소를 복사하세요.</p>",
+                  "      <p>English · <a href=\"{{en}}\">{{en}}</a></p>",
+                  "      <p>한국어 · <a href=\"{{ko}}\">{{ko}}</a></p>`,",
+                  "      {name: row.name, code, market: row.market, day, profile: row.profile_url, source, citation,",
+                  "       en: site + \"/signup?view=trial-en-issuer-\" + code,",
+                  "       ko: site + \"/ko/signup?view=trial-ko-issuer-\" + code});",
+                  "} else {",
+                  "    const message = pm.response.code === 429",
+                  "        ? \"Wait for Retry-After before retrying. / Retry-After 이후에 다시 시도하세요.\"",
+                  "        : \"Check the six-character code and filing edition. / 6자리 종목코드와 공시 판본을 확인하세요.\";",
+                  "    pm.visualizer.set(\"<p>{{message}}</p><p>{{citation}}</p>\", {message, citation});",
+                  "}"
                 ]
               }
             }
