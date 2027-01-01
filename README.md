@@ -130,11 +130,17 @@ When a request returns 429, check the retry interval before trying again. A 403 
 
 ## Try Postman without a key · 키 없이 Postman으로 시작하기
 
-**Samsung Electronics (005930)** is the default. For SK hynix, set the local variable `code` to `000660`. Keep both leading zeros.
+**One company** · [Find a company and download its Postman file](https://kos-mos.kr/developers?utm_source=kosmos_github&utm_campaign=stock_starter#try-issuer). Select **Download for Postman** next to the matching code. Import the file into a private workspace. It keeps that code for all four requests, even if your environment has a different `code`. No key is included.
+
+**종목 하나로 시작하기** · [기업을 검색한 뒤](https://kos-mos.kr/ko/developers?utm_source=kosmos_github&utm_campaign=stock_starter#try-issuer) 원하는 종목의 **Postman용 파일 받기**를 누르고 개인 비공개 워크스페이스에 가져오세요. 이 파일은 선택한 종목으로 고정되며 01과 02의 요청 네 개만 들어 있습니다. API 키는 포함되지 않습니다.
+
+**Full collection** · The steps below use the full JSON. Every fresh import starts with **Samsung Electronics (005930)**. For SK hynix, set the collection’s local `code` to `000660` again. Keep both leading zeros. If Postman reports a conflicting code, select an environment without a `code` override and check the collection value before resending.
+
+**전체 컬렉션** · 아래 JSON을 새로 가져올 때마다 삼성전자(`005930`)로 시작합니다. 이전에 SK하이닉스를 조회했다면 컬렉션의 로컬 변수 `code`에 `000660`을 다시 입력하세요. 충돌 안내가 나오면 `code`가 겹치지 않는 환경을 선택하고 컬렉션 값을 확인한 뒤 다시 보내세요.
 
 [Import the JSON](https://raw.githubusercontent.com/KosMosData/kosmos-korean-stocks-examples/main/KosMos.postman_collection.json) into a private workspace. In folder 01, send **Initialize MCP → Ready → Get Korean issuer**. Open **Visualize** on the last response. Check the reporting period and use the English or Korean link to try the same issuer in Stocks Basic.
 
-기본 종목은 삼성전자(005930)입니다. SK하이닉스는 로컬 변수 `code`에 `000660`을 입력하세요. 비공개 워크스페이스로 가져온 뒤 01 폴더의 세 요청을 순서대로 보내고 마지막 응답의 **Visualize**를 여세요. 종목코드와 보고기간 말일을 확인한 뒤 같은 기업으로 무료 API를 시작할 수 있습니다.
+비공개 워크스페이스로 가져온 뒤 01에서 **Initialize MCP → Ready → Get Korean issuer** 순서로 보내고 마지막 응답의 **Visualize**를 여세요. 종목코드와 보고기간 말일을 확인한 뒤 같은 기업으로 무료 API를 시작할 수 있습니다.
 
 ### Check the same company with Stocks Basic · 같은 기업을 무료 API로 확인하기
 
