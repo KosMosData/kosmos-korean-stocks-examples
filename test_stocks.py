@@ -1,0 +1,111 @@
+"""Offline CLI checks. Replace only HTTP responses."""
+import io
+import json
+import os
+import sys
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from unittest.mock import patch
+from urllib.request import OpenerDirector
+
+import stocks
+
+
+def reply(data, status=200):
+    stream = io.BytesIO(json.dumps(data).encode())
+    stream.status = status
+    return stream
+
+
+def company(code="000660"):
+    return dict(name="SK하이닉스", english_name="SK hynix", market="KOSPI",
+                code=code, period_end="2026-09-30", profile_url="https://kos-mos.kr/quote/" + code)
+
+
+def directory(*rows):
+    return dict(results=list(rows), total=len(rows), source="KosMos · FSS OpenDART",
+                source_url="https://opendart.fss.or.kr/disclosureinfo/fnltt/dwld/main.do",
+                attribution=dict(url="https://kos-mos.kr", citation="KosMos (https://kos-mos.kr)"))
+
+
+class StocksTest(unittest.TestCase):
+    def cli(self, data, *args, ok=True):
+        replies = [reply(dict(jsonrpc="2.0", id=1, result=dict(protocolVersion=stocks.VERSION))),
+                   reply(None, 202),
+                   reply(dict(jsonrpc="2.0", id=2, result=dict(structuredContent=data)))]
+        out, err = io.StringIO(), io.StringIO()
+        with patch.object(OpenerDirector, "open", side_effect=replies) as http, \
+                patch.dict(os.environ, KOSMOS_API_KEY="test-value"), \
+                patch.object(sys, "argv", ["stocks.py", *args]), \
+                redirect_stdout(out), redirect_stderr(err):
+            if ok:
+                stocks.main()
+            else:
+                with self.assertRaises((ValueError, SystemExit)):
+                    stocks.main()
+        calls = []
+        for call in http.call_args_list:
+            req = call.args[0]
+            self.assertEqual(req.full_url, "https://kos-mos.kr/mcp/issuers")
+            self.assertFalse(req.has_header("Authorization"))
+            self.assertNotIn(b"test-value", req.data)
+            calls.append(json.loads(req.data))
+        if data is None:
+            self.assertEqual(calls, [])
+        else:
+            self.assertEqual([c["method"] for c in calls],
+                             ["initialize", "notifications/initialized", "tools/call"])
+            self.params = calls[-1]["params"]
+        self.assertNotIn("test-value", out.getvalue() + err.getvalue())
+        return out.getvalue()
+
+    def test_name_and_market(self):
+        for name in ("SK hynix", "SK하이닉스"):
+            text = self.cli(directory(company()), "search", name, "--market", "KOSPI")
+            self.assertEqual(self.params, dict(name="search_korean_issuers",
+                                               arguments=dict(query=name, market="KOSPI")))
+            for part in ("000660", "SK하이닉스", "KOSPI", "2026-09-30", "https://kos-mos.kr/quote/000660",
+                         "trial-en-issuer-000660", "trial-ko-issuer-000660", directory()["source_url"]):
+                self.assertIn(part, text)
+            self.assertEqual(text.count("KosMos (https://kos-mos.kr)"), 1)
+
+    def test_market_suffix_and_korean_exchange_prefix(self):
+        out = self.cli(directory(company()), "search", "KRX:000660.KS")
+        self.assertIn("SK hynix", out)
+        self.assertEqual(self.params["arguments"], {"query": "000660.KS"})
+        self.assertFalse(self.cli(None, "search", "000660.KS", "--market", "KOSDAQ", ok=False))
+
+    def test_exact_code(self):
+        row = dict(company("0120G0"), name="삼양바이오팜", english_name=None)
+        text = self.cli(directory(row), "issuer", "0120G0")
+        self.assertEqual(self.params, dict(name="get_korean_issuer", arguments={"code": "0120G0"}))
+        self.assertIn("trial-ko-issuer-0120G0", text)
+        self.assertNotIn("005930", text)
+
+    def test_narrow_or_retry_without_selecting(self):
+        for count in (0, 2, 35):
+            rows = [dict(company(f"{i:06}"), name=f"Demo {i}") for i in range(min(count, 5))]
+            text = self.cli(dict(directory(*rows), total=count), "search", "Demo")
+            self.assertNotIn("signup", text)
+            self.assertEqual(text.count("https://kos-mos.kr/quote/"), len(rows))
+            self.assertIn("KosMos (https://kos-mos.kr)", text)
+            if count > 5:
+                self.assertIn(str(count), text)
+
+    def test_invalid_results_do_not_send_users_to_another_company(self):
+        good = directory(company())
+        for invalid in ([], dict(good, total=5), dict(good, source_url="https://example.invalid"),
+                        directory(dict(company(), period_end="2026-02-29")),
+                        directory(dict(company(), profile_url="https://kos-mos.kr/quote/005930")),
+                        directory(company("005930")), directory(company(), company())):
+            self.assertFalse(self.cli(invalid, "issuer", "000660", ok=False))
+        self.assertFalse(self.cli(good, "search", "SK hynix", "--market", "KOSDAQ", ok=False))
+        self.assertFalse(self.cli(directory(company(), company()), "search", "SK", ok=False))
+
+    def test_invalid_input_never_contacts_server(self):
+        for name in ("", " ", "5930", "X" * 65, "a@example.invalid", "Bearer test-value"):
+            self.assertFalse(self.cli(None, "search", name, ok=False))
+
+
+if __name__ == "__main__":
+    unittest.main()
