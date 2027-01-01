@@ -8,6 +8,16 @@ Do two Korean companies report for the same date? Pick Samsung Electronics, SK h
 
 삼성전자·SK하이닉스·오리콤 중 한 곳을 골라 다른 한 곳과 공시 기준일을 비교하세요. KosMos 가입 없이 종목코드, 공시 기준 시장, 보고기간 말일과 출처를 확인할 수 있습니다. 선택한 회사의 재무 요약은 개인용 Stocks Basic에서 무료로 이어서 볼 수 있습니다.
 
+### What’s the latest published close? · 마지막 발행일의 종가 조회
+
+[Open Samsung Electronics in your browser](https://kos-mos.kr/research?price=005930&price_period=1#price-history) or follow the [Python guide](https://kos-mos.kr/korean-stocks/daily-prices). The script checks the last published session, then requests its adjusted closing price and volume. The published session can lag the market.
+
+[삼성전자 일봉을 웹에서 열거나](https://kos-mos.kr/ko/research?price=005930&price_period=1#price-history) [Python 안내](https://kos-mos.kr/ko/korean-stocks/daily-prices)를 따라 마지막 발행일의 조정 종가와 거래량을 확인하세요. 발행이 늦어지면 최근 거래일과 다를 수 있습니다.
+
+1. Enable personal Stocks Basic and set `KOSMOS_API_KEY` privately. Leave `KOSMOS_ORIGIN` unset. 개인용 Stocks Basic을 활성화하고 앱 키는 환경 변수로만 설정하세요. 서버 주소는 기본값을 사용합니다.
+2. Save [latest_close.py](latest_close.py) and run `python3 -I latest_close.py`. 파일을 저장한 폴더에서 실행하세요. 별도 패키지가 필요 없습니다.
+3. For SK hynix, set `KOSMOS_SYMBOL` to `000660` and run again. SK하이닉스는 `000660`으로 다시 실행하세요. 종목코드는 영문자와 앞자리 0을 그대로 유지합니다.
+
 ## Run the Python examples · Python 실습
 
 Open a **new, empty folder**. If you already use `StocksClient`, keep its environment. Both clients import as `kosmos_stocks`, so install this example’s `Client` in a separate environment. You can skip setup in Colab.
