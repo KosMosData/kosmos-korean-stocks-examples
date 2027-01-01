@@ -208,6 +208,10 @@ def issuer(code=None, *, query=None, market=None):
     print(data["attribution"]["citation"], "FSS OpenDART", data["source_url"])
     if total == 1:
         symbol = rows[0]["code"]
+        guide = f"/docs/rest/issuer-overview?symbol={symbol}#request"
+        print(f"Preview the request · 요청 미리보기 · {symbol}")
+        print(f"English  {ORIGIN}{guide}")
+        print(f"한국어   {ORIGIN}/ko{guide}")
         print(f"Optional · Free personal Stocks Basic for {symbol} (sign-in required)")
         print(f"English  {ORIGIN}/signup?view=trial-en-issuer-{symbol}")
         print(f"한국어   {ORIGIN}/ko/signup?view=trial-ko-issuer-{symbol}")

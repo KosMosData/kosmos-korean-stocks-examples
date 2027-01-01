@@ -84,6 +84,18 @@ class StocksTest(unittest.TestCase):
         self.assertNotIn("005930", text)
         self.assertIn("python3 -I stocks.py profile 0120G0", text)
 
+    def test_preview_documents_follow_only_a_unique_company(self):
+        for task, query, code in [("search", "SK hynix", "000660"), ("issuer", "0120G0", "0120G0")]:
+            text = self.cli(directory(company(code)), task, query)
+            preview = [line.split()[-1] for line in text.splitlines() if "/docs/rest/issuer-overview" in line]
+            self.assertEqual(preview, [
+                f"https://kos-mos.kr{prefix}/docs/rest/issuer-overview?symbol={code}#request"
+                for prefix in ("", "/ko")
+            ])
+            self.assertNotIn("SK hynix", " ".join(preview))
+        for data in (directory(), directory(company("000660"), company("005930"))):
+            self.assertNotIn("/docs/rest/issuer-overview", self.cli(data, "search", "Samsung"))
+
     def test_narrow_or_retry_without_selecting(self):
         for count in (0, 2, 35):
             rows = [dict(company(f"{i:06}"), name=f"Demo {i}") for i in range(min(count, 5))]

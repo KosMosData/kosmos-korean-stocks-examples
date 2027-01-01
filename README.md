@@ -177,9 +177,13 @@ The sample is a **fixed file**. Two rows have a price and one has no observation
 
 ### Use your app key for the company you found · 같은 기업을 앱 키로 조회하기
 
-A single match prints an optional `profile` command. After activating free personal Stocks Basic, set `KOSMOS_API_KEY` in your local environment. Run the printed command to check the industry and reporting period with **one** [issuer overview request](https://kos-mos.kr/docs/rest/issuer-overview). The search itself never sends your key.
+If your search finds one company, open the English or Korean preview link in the terminal. For example, [preview the SK hynix request](https://kos-mos.kr/docs/rest/issuer-overview?symbol=000660#request) and check that the path ends in `000660`. You can inspect the code examples without signing in.
 
-검색 결과가 한 곳이면 그 기업의 `profile` 명령이 표시됩니다. 개인용 무료 Stocks Basic을 활성화하고 앱 키를 로컬 환경 변수 `KOSMOS_API_KEY`에 설정하세요. 아래 예시는 SK하이닉스입니다. 다른 기업은 검색 결과에 나온 여섯 문자를 그대로 쓰세요. [기업 정보 API](https://kos-mos.kr/ko/docs/rest/issuer-overview)를 한 번 호출해 공시 당시 업종과 보고기간 말일을 확인합니다.
+검색 결과가 한 곳이면 터미널에서 한국어 또는 영어 미리보기 링크를 여세요. [SK하이닉스 요청 미리보기](https://kos-mos.kr/ko/docs/rest/issuer-overview?symbol=000660#request)에서는 주소 끝에 종목코드 `000660`이 표시됩니다. 로그인 없이 예제 코드를 확인할 수 있습니다.
+
+To request the industry and reporting period, activate free personal Stocks Basic, set `KOSMOS_API_KEY` locally and run the printed `profile` command. It makes one API request. The public search never sends your key.
+
+업종과 보고기간 말일을 조회하려면 개인용 무료 Stocks Basic을 활성화하고 앱 키를 로컬 환경 변수 `KOSMOS_API_KEY`에 설정하세요. 검색 결과의 `profile` 명령을 실행하면 해당 기업을 한 번 조회합니다. 공개 검색에는 키가 전송되지 않습니다.
 
 ```sh
 python3 -I stocks.py profile 000660
