@@ -130,6 +130,20 @@ When a request returns 429, check the retry interval before trying again. A 403 
 
 기본 종목은 삼성전자(005930)입니다. SK하이닉스는 로컬 변수 `code`에 `000660`을 입력하세요. 비공개 워크스페이스로 가져온 뒤 01 폴더의 세 요청을 순서대로 보내고 마지막 응답의 **Visualize**를 여세요. 종목코드와 보고기간 말일을 확인한 뒤 같은 기업으로 무료 API를 시작할 수 있습니다.
 
+### Check the same company with Stocks Basic · 같은 기업을 무료 API로 확인하기
+
+1. In **Visualize**, open the English link under **Try the free company API** and sign in. Activate free personal Stocks Basic in **Keys**. Use an existing app key or create one if needed.
+2. In your private Postman workspace, select an environment and set `KOSMOS_API_KEY` as a local value. Keep it unshared and out of the collection.
+3. Keep `code` exactly as in folder 01, including letters and leading zeros. In folder 02, send only **Get issuer with Stocks Basic**. Check the name, market at filing and reporting period end in **Visualize**.
+
+1. **Visualize**에서 **같은 기업으로 무료 API 시작** 아래 한국어 링크를 열어 로그인하고 **Keys**에서 무료 개인용 Stocks Basic을 활성화하세요. 기존 앱 키를 사용하고 없을 때만 하나 만드세요.
+2. 비공개 Postman 워크스페이스에서 환경을 선택하고 `KOSMOS_API_KEY`를 로컬 값으로만 저장하세요. 키를 공유하거나 컬렉션에 넣지 마세요.
+3. `code`는 01에서 쓴 그대로 두세요. `0120G0`처럼 영문자와 앞자리 0도 그대로 유지합니다. 02에서 **Get issuer with Stocks Basic** 하나만 보내고 **Visualize**에서 기업명, 공시 기준 시장과 보고기간 말일을 확인하세요.
+
+**Compare balance sheets** always compares Samsung Electronics and SK hynix. **Filings by stock code** can be empty for a given publication date. For HTTP 429, wait for the time in `Retry-After` before resending.
+
+**Compare balance sheets**는 삼성전자와 SK하이닉스를 고정 비교합니다. **Filings by stock code**는 해당 게시일에 공시가 없으면 0건으로 나옵니다. HTTP 429가 뜨면 `Retry-After`에 표시된 시간만큼 기다렸다가 다시 보내세요.
+
 ## Run the command line example without an account
 
 ```sh

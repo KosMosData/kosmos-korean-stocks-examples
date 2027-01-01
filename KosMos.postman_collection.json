@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "KosMos Korean Stocks",
-    "description": "**No key needed · 가입 없이 기업 확인**\n\nSet the local collection variable `code` as text, e.g. `000660` or `0120G0`. Send **Initialize MCP → Ready → Get Korean issuer** in folder 01. Open **Visualize** on the last response to check the company, filing market and period end. Follow the link for that company to try personal Stocks Basic. The three-stock exercise is a separate fixed sample.\n\n컬렉션 변수 `code`의 로컬 값에 `000660` 또는 `0120G0`처럼 앞자리 0과 영문자를 유지해 입력하세요. 01 폴더에서 **Initialize MCP → Ready → Get Korean issuer** 순서로 보내세요. 마지막 응답의 **Visualize**에서 기업명, 공시 기준 시장과 보고기간 말일을 확인하고 같은 회사의 무료 개인용 API로 이어갈 수 있습니다. 첫 번째 3종목 연습은 고정 예시입니다.\n\nStart with folder 01 without a key. Fork or import into your own private workspace. Set KOSMOS_API_KEY in a local, unshared environment only. Never save tokens or private responses in this collection. https://kos-mos.kr/developers?utm_source=kosmos_postman\n\n키를 쓰는 실습은 개인 비공개 워크스페이스의 공유되지 않는 로컬 환경에서만 진행하세요.",
+    "description": "**No key needed · 가입 없이 기업 확인**\n\nSet the local collection variable `code` as text, e.g. `000660` or `0120G0`. Send **Initialize MCP → Ready → Get Korean issuer** in folder 01. Open **Visualize** on the last response to check the company, filing market and period end. Follow the link for that company to try personal Stocks Basic. The three-stock exercise is a separate fixed sample.\n\n컬렉션 변수 `code`의 로컬 값에 `000660` 또는 `0120G0`처럼 앞자리 0과 영문자를 유지해 입력하세요. 01 폴더에서 **Initialize MCP → Ready → Get Korean issuer** 순서로 보내세요. 마지막 응답의 **Visualize**에서 기업명, 공시 기준 시장과 보고기간 말일을 확인하고 같은 회사의 무료 개인용 API로 이어갈 수 있습니다. 첫 번째 3종목 연습은 고정 예시입니다.\n\n**First personal request · 첫 개인용 요청**\n\nActivate Stocks Basic in Keys. In your private Postman workspace, set KOSMOS_API_KEY as a local, unshared environment value. In 02, send **Get issuer with Stocks Basic** on its own. Check the same code and period end as in 01. The balance sheet comparison uses two fixed examples.\n\nKeys에서 개인용 Stocks Basic을 활성화하세요. 비공개 Postman 워크스페이스에서 환경을 선택하고 KOSMOS_API_KEY를 로컬 값으로만 저장하세요. 02의 **Get issuer with Stocks Basic** 하나를 보내고 01과 종목코드 및 보고기간 말일이 같은지 확인하세요. 재무제표 비교는 별도의 고정 예시 두 종목을 사용합니다.\n\nStart with folder 01 without a key. Fork or import into your own private workspace. Set KOSMOS_API_KEY in a local, unshared environment only. Never save tokens or private responses in this collection. https://kos-mos.kr/developers?utm_source=kosmos_postman\n\n키를 쓰는 실습은 개인 비공개 워크스페이스의 공유되지 않는 로컬 환경에서만 진행하세요.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -289,6 +289,121 @@
       "name": "02 · Personal Stocks Basic · Local key required",
       "item": [
         {
+          "name": "Get issuer with Stocks Basic",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "https://kos-mos.kr/api/v1/reference/tickers/{{code}}",
+              "protocol": "https",
+              "host": [
+                "kos-mos",
+                "kr"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reference",
+                "tickers",
+                "{{code}}"
+              ]
+            },
+            "description": "Send this request once with the same six-character code you used in 01. Set your personal Stocks Basic app key as an unshared local environment value named KOSMOS_API_KEY. Check the company and period end in Visualize.\n\n01과 같은 종목코드 여섯 문자를 사용하세요. 개인용 Stocks Basic 앱 키는 비공개 환경의 KOSMOS_API_KEY 로컬 값에만 넣으세요. 이 요청 하나를 보낸 뒤 Visualize에서 기업명과 보고기간 말일을 확인하세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{KOSMOS_API_KEY}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const localKey = pm.environment.get(\"KOSMOS_API_KEY\");",
+                  "const keyReady = typeof localKey === \"string\" && /^[!-~]+$/.test(localKey) &&",
+                  "    !/[{}]/.test(localKey) && pm.variables.get(\"KOSMOS_API_KEY\") === localKey;",
+                  "if (!keyReady) {",
+                  "    pm.test(\"Choose an environment with a local KOSMOS_API_KEY / 개인 환경의 로컬 키를 확인하세요\", () => {",
+                  "        pm.expect(keyReady).to.equal(true);",
+                  "    });",
+                  "    pm.execution.skipRequest();",
+                  "}",
+                  "const symbol = pm.variables.get(\"code\");",
+                  "if (typeof symbol !== \"string\" || !/^[0-9A-Z]{6}$/.test(symbol)) {",
+                  "    pm.test(\"Set code to six characters, including leading zeros / 앞자리 0을 포함해 종목코드 여섯 문자를 입력하세요\", () => {",
+                  "        pm.expect(false).to.equal(true);",
+                  "    });",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const code = pm.variables.get(\"code\");",
+                  "const status = pm.response.code;",
+                  "const source = \"https://opendart.fss.or.kr/disclosureinfo/fnltt/dwld/main.do\";",
+                  "const site = \"https://kos-mos.kr\";",
+                  "let data;",
+                  "if (status === 200) {",
+                  "    try { data = pm.response.json(); } catch (_) { /* The body must be JSON. */ }",
+                  "}",
+                  "const row = data?.result;",
+                  "const day = row?.period_end;",
+                  "const validDay = typeof day === \"string\" && /^\\d{4}-\\d{2}-\\d{2}$/.test(day) &&",
+                  "    Number.isFinite(Date.parse(day)) && new Date(day).toISOString().slice(0, 10) === day;",
+                  "const valid = status === 200 && !data?.error && typeof code === \"string\" && /^[0-9A-Z]{6}$/.test(code) &&",
+                  "    row?.code === code && [\"KOSPI\", \"KOSDAQ\"].includes(row.market) && validDay &&",
+                  "    [row.name, row.industry_name].every(value => typeof value === \"string\" && value.trim().length > 0) &&",
+                  "    data.source_url === source && row.profile_url === \"/quote/\" + code;",
+                  "const advice = {",
+                  "    401: \"Check the app key in your local environment. / 로컬 환경의 앱 키를 확인하세요.\",",
+                  "    403: \"Check Stocks Basic access and key status. / Stocks Basic 이용 권한과 키 상태를 확인하세요.\",",
+                  "    404: \"This lookup counts toward your limit. Check the code in folder 01. / 이 조회도 한도에 포함됩니다. 01 폴더에서 종목코드를 확인하세요.\",",
+                  "    429: \"Wait for Retry-After before sending again. / Retry-After에 표시된 시간 뒤에 다시 보내세요.\"",
+                  "};",
+                  "const message = valid ? \"Selected company and reporting date verified / 선택 기업과 보고기간 확인\" :",
+                  "    advice[status] || (status === 200 ? \"Check the issuer, date and source. / 기업과 기준일, 출처를 확인하세요.\" :",
+                  "    \"Check service status before trying again. / 서비스 상태를 확인한 뒤 다시 시도하세요.\");",
+                  "pm.test(message, () => pm.expect(Boolean(valid)).to.equal(true));",
+                  "",
+                  "if (valid) {",
+                  "    pm.visualizer.set(`",
+                  "      <h2>{{name}} · {{code}}</h2>",
+                  "      <p>Market at filing / 공시 기준 시장 <b>{{market}}</b></p>",
+                  "      <p>Industry / 업종 <b>{{industry}}</b></p>",
+                  "      <p>Reporting period end / 보고기간 말일 <b>{{day}}</b></p>",
+                  "      <p><a href=\"{{profile}}\">KosMos · {{code}}</a> · <a href=\"{{source}}\">FSS OpenDART</a></p>`,",
+                  "      { name: row.name, code, market: row.market, industry: row.industry_name, day,",
+                  "        profile: site + row.profile_url, source });",
+                  "} else {",
+                  "    pm.visualizer.set(\"<p>{{message}}</p>\", { message });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
           "name": "Compare balance sheets",
           "request": {
             "method": "GET",
@@ -318,7 +433,7 @@
                 }
               ]
             },
-            "description": "",
+            "description": "Compare Samsung Electronics (005930) and SK hynix (000660). These two codes are fixed. Check period end, basis and currency before comparing amounts. Keep decimal strings intact. Missing or unreconciled figures and older editions are flagged for review.\n\n삼성전자(005930)와 SK하이닉스(000660) 두 기업을 고정 비교합니다. 결산일·연결 또는 별도 기준·통화를 먼저 확인하고 금액은 문자열 그대로 보관하세요. 누락·불일치 또는 이전 검증본은 비교를 보류합니다.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -332,11 +447,83 @@
           },
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const localKey = pm.environment.get(\"KOSMOS_API_KEY\");",
+                  "const keyReady = typeof localKey === \"string\" && /^[!-~]+$/.test(localKey) &&",
+                  "    !/[{}]/.test(localKey) && pm.variables.get(\"KOSMOS_API_KEY\") === localKey;",
+                  "if (!keyReady) {",
+                  "    pm.test(\"Choose an environment with a local KOSMOS_API_KEY / 개인 환경의 로컬 키를 확인하세요\", () => {",
+                  "        pm.expect(keyReady).to.equal(true);",
+                  "    });",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP response\", () => pm.response.to.have.status(200));"
+                  "const status = pm.response.code;",
+                  "const text = s => typeof s === \"string\" && s.trim().length > 0;",
+                  "const day = s => text(s) && /^\\d{4}-\\d{2}-\\d{2}$/.test(s) &&",
+                  "    Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;",
+                  "const fail = message => [\"fail\", message];",
+                  "const skip = message => [\"skip\", message];",
+                  "",
+                  "function check() {",
+                  "    if (status !== 200) {",
+                  "        const action = {",
+                  "            401: \"Check the local app key / 로컬 앱 키 확인\",",
+                  "            403: \"Check Stocks Basic access in Keys / Keys에서 Stocks Basic 활성화 확인\",",
+                  "            404: \"Check the URL and coverage / 주소와 제공 범위 확인\",",
+                  "            429: \"Wait for Retry-After before retrying / Retry-After가 지난 뒤 다시 실행\"",
+                  "        };",
+                  "        return fail(\"HTTP \" + status + \" · \" + (action[status] || \"Check the response / 응답 확인\"));",
+                  "    }",
+                  "    let data;",
+                  "    try { data = pm.response.json(); } catch (_) { return fail(\"Invalid JSON / JSON 형식 오류\"); }",
+                  "    if (!data || typeof data !== \"object\" || Array.isArray(data) || data.error) {",
+                  "        return fail(\"Invalid response / 응답 형식 오류\");",
+                  "    }",
+                  "    const rows = data.results;",
+                  "    const pair = [\"005930\", \"000660\"];",
+                  "    if (!Array.isArray(rows) || rows.length !== 2 || data.count !== 2 || data.total !== 2 ||",
+                  "        data.next_cursor !== null || !pair.every(code => rows.some(row => row?.code === code))) {",
+                  "        return fail(\"Expected 005930 and 000660 once each / 두 기업의 누락·중복 또는 코드 오류\");",
+                  "    }",
+                  "    const amount = s => typeof s === \"string\" && /^-?\\d+(?:\\.\\d+)?$/.test(s);",
+                  "    if (!day(data.published_on) || ![\"verified\", \"last_verified\", \"partial\"].includes(data.refresh_state) ||",
+                  "        !rows.every(row => {",
+                  "            const values = [row.total_assets, row.total_liabilities, row.total_equity];",
+                  "            return text(row.name) && [\"KOSPI\", \"KOSDAQ\"].includes(row.market) &&",
+                  "                day(row.period_end) && row.period_end <= data.published_on &&",
+                  "                [\"consolidated\", \"separate\"].includes(row.basis) &&",
+                  "                text(row.currency) && /^[A-Z]{3}$/.test(row.currency) &&",
+                  "                values.every(v => v === null || amount(v)) &&",
+                  "                (values.includes(null) ? row.balance_check === \"incomplete\" :",
+                  "                    [\"matched\", \"source_mismatch\"].includes(row.balance_check));",
+                  "        })) return fail(\"Invalid balance sheet / 결산일·회계 기준·통화·금액·검증 상태 확인\");",
+                  "    if (rows.some(row => row.balance_check !== \"matched\")) {",
+                  "        return skip(\"Incomplete or unreconciled amounts / 누락 또는 불일치로 비교 보류\");",
+                  "    }",
+                  "    if ([\"period_end\", \"basis\", \"currency\"].some(field => rows[0][field] !== rows[1][field])) {",
+                  "        return skip(\"Different period, basis or currency / 결산일·회계 기준·통화가 달라 비교 보류\");",
+                  "    }",
+                  "    if (data.refresh_state !== \"verified\") {",
+                  "        return skip(\"Reference only · \" + data.refresh_state + \" / 이전 검증본 또는 일부 자료 · /system 확인\");",
+                  "    }",
+                  "    return [\"pass\", \"005930 + 000660 · matching basis and currency / 동일 결산일·기준·통화 · \" + rows[0].period_end];",
+                  "}",
+                  "",
+                  "const [state, label] = check();",
+                  "if (state === \"skip\") pm.test.skip(label, () => {});",
+                  "else pm.test(label, () => { if (state === \"fail\") throw new Error(label); });",
+                  "if (pm.visualizer) pm.visualizer.set(\"<p>{{message}}</p>\", {message: label});"
                 ]
               }
             }
@@ -376,7 +563,7 @@
                 }
               ]
             },
-            "description": "",
+            "description": "Read the first page for the selected six-character code on the publication day shown in the response. A skipped test with zero rows means no match in that release. Check refresh_state and pending_ticker_companies before drawing conclusions. Follow next_cursor for more pages.\n\n선택한 6자리 종목코드로 응답의 공시 게시일 하루치 중 첫 페이지를 확인합니다. 0건은 해당 자료에서 일치하는 공시가 없어 검사를 건너뛴 경우입니다. 갱신 상태와 종목 연결 대기를 확인하세요. 다음 페이지가 있으면 next_cursor가 표시됩니다.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -390,11 +577,89 @@
           },
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const localKey = pm.environment.get(\"KOSMOS_API_KEY\");",
+                  "const keyReady = typeof localKey === \"string\" && /^[!-~]+$/.test(localKey) &&",
+                  "    !/[{}]/.test(localKey) && pm.variables.get(\"KOSMOS_API_KEY\") === localKey;",
+                  "if (!keyReady) {",
+                  "    pm.test(\"Choose an environment with a local KOSMOS_API_KEY / 개인 환경의 로컬 키를 확인하세요\", () => {",
+                  "        pm.expect(keyReady).to.equal(true);",
+                  "    });",
+                  "    pm.execution.skipRequest();",
+                  "}",
+                  "const symbol = pm.variables.get(\"code\");",
+                  "if (typeof symbol !== \"string\" || !/^[0-9A-Z]{6}$/.test(symbol)) {",
+                  "    pm.test(\"Set code to six characters, including leading zeros / 앞자리 0을 포함해 종목코드 여섯 문자를 입력하세요\", () => {",
+                  "        pm.expect(false).to.equal(true);",
+                  "    });",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP response\", () => pm.response.to.have.status(200));"
+                  "const status = pm.response.code;",
+                  "const text = s => typeof s === \"string\" && s.trim().length > 0;",
+                  "const day = s => text(s) && /^\\d{4}-\\d{2}-\\d{2}$/.test(s) &&",
+                  "    Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;",
+                  "const fail = message => [\"fail\", message];",
+                  "const skip = message => [\"skip\", message];",
+                  "",
+                  "function check() {",
+                  "    if (status !== 200) {",
+                  "        const action = {",
+                  "            401: \"Check the local app key / 로컬 앱 키 확인\",",
+                  "            403: \"Check Stocks Basic access in Keys / Keys에서 Stocks Basic 활성화 확인\",",
+                  "            404: \"Check the URL and coverage / 주소와 제공 범위 확인\",",
+                  "            429: \"Wait for Retry-After before retrying / Retry-After가 지난 뒤 다시 실행\"",
+                  "        };",
+                  "        return fail(\"HTTP \" + status + \" · \" + (action[status] || \"Check the response / 응답 확인\"));",
+                  "    }",
+                  "    let data;",
+                  "    try { data = pm.response.json(); } catch (_) { return fail(\"Invalid JSON / JSON 형식 오류\"); }",
+                  "    if (!data || typeof data !== \"object\" || Array.isArray(data) || data.error) {",
+                  "        return fail(\"Invalid response / 응답 형식 오류\");",
+                  "    }",
+                  "    const code = pm.variables.get(\"code\");",
+                  "    const rows = data.results;",
+                  "    const date = data.publication_day;",
+                  "    if (typeof code !== \"string\" || !/^[0-9A-Z]{6}$/.test(code)) return fail(\"Check code / 종목코드 확인\");",
+                  "    if (!day(date) || ![\"published\", \"last_verified\", \"ticker_lookup_pending\"].includes(data.refresh_state) ||",
+                  "        !Number.isSafeInteger(data.pending_ticker_companies) || data.pending_ticker_companies < 0 ||",
+                  "        !Array.isArray(rows) || data.count !== rows.length || !Number.isSafeInteger(data.total) ||",
+                  "        data.total < 0 || rows.length !== Math.min(data.total, 5) ||",
+                  "        (data.total > rows.length ? !text(data.next_cursor) : data.next_cursor !== null)) {",
+                  "        return fail(\"Invalid filing date, status or page / 게시일·상태·건수·페이지 확인\");",
+                  "    }",
+                  "    if (!rows.every(row => row?.ticker === code && text(row.issuer_name) && text(row.report_name) &&",
+                  "        [\"KOSPI\", \"KOSDAQ\"].includes(row.market) && day(row.filing_date) &&",
+                  "        text(row.published_at) && row.published_at.startsWith(date + \"T\") &&",
+                  "        row.published_at.endsWith(\"+09:00\") && Number.isFinite(Date.parse(row.published_at)) &&",
+                  "        typeof row.receipt_number === \"string\" && /^\\d{14}$/.test(row.receipt_number) &&",
+                  "        row.filing_url === \"https://dart.fss.or.kr/dsaf001/main.do?rcpNo=\" + row.receipt_number) ||",
+                  "        new Set(rows.map(row => row.receipt_number)).size !== rows.length) {",
+                  "        return fail(\"Unexpected or duplicate filing / 종목·게시일·접수번호·원문 링크 확인\");",
+                  "    }",
+                  "    const info = code + \" · \" + date + \" · \";",
+                  "    const note = data.refresh_state === \"last_verified\" ? \" · Last verified / 이전 검증본\" : \"\";",
+                  "    const pending = data.pending_ticker_companies > 0 || data.refresh_state === \"ticker_lookup_pending\"",
+                  "        ? \" · Ticker matching pending / 종목 연결 대기\" : \"\";",
+                  "    if (!rows.length) return skip(info + \"No matching filings / 해당 게시일에 일치하는 공시 0건\" + note + pending);",
+                  "    if (note || pending) return skip(info + \"For reference / 참고용\" + note + pending);",
+                  "    return [\"pass\", info + \"Matching filings / 공시 \" + rows.length + \" / \" + data.total];",
+                  "}",
+                  "",
+                  "const [state, label] = check();",
+                  "if (state === \"skip\") pm.test.skip(label, () => {});",
+                  "else pm.test(label, () => { if (state === \"fail\") throw new Error(label); });",
+                  "if (pm.visualizer) pm.visualizer.set(\"<p>{{message}}</p>\", {message: label});"
                 ]
               }
             }
@@ -434,7 +699,7 @@
                 }
               ]
             },
-            "description": "",
+            "description": "Check the market-wide dates for edition=recent. Use the same edition for the stock request. A covered market session does not guarantee a price for any specific stock.\n\nedition=recent의 시장 전체 거래일 범위를 확인합니다. 종목 요청에도 같은 판본을 지정하세요. 시장 거래일이 포함돼 있어도 특정 종목에 일봉이 없을 수 있습니다.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -448,11 +713,72 @@
           },
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const localKey = pm.environment.get(\"KOSMOS_API_KEY\");",
+                  "const keyReady = typeof localKey === \"string\" && /^[!-~]+$/.test(localKey) &&",
+                  "    !/[{}]/.test(localKey) && pm.variables.get(\"KOSMOS_API_KEY\") === localKey;",
+                  "if (!keyReady) {",
+                  "    pm.test(\"Choose an environment with a local KOSMOS_API_KEY / 개인 환경의 로컬 키를 확인하세요\", () => {",
+                  "        pm.expect(keyReady).to.equal(true);",
+                  "    });",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP response\", () => pm.response.to.have.status(200));"
+                  "const status = pm.response.code;",
+                  "const text = s => typeof s === \"string\" && s.trim().length > 0;",
+                  "const day = s => text(s) && /^\\d{4}-\\d{2}-\\d{2}$/.test(s) &&",
+                  "    Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;",
+                  "const fail = message => [\"fail\", message];",
+                  "const skip = message => [\"skip\", message];",
+                  "",
+                  "function check() {",
+                  "    if (status !== 200) {",
+                  "        const action = {",
+                  "            401: \"Check the local app key / 로컬 앱 키 확인\",",
+                  "            403: \"Check Stocks Basic access in Keys / Keys에서 Stocks Basic 활성화 확인\",",
+                  "            404: \"Check the URL and coverage / 주소와 제공 범위 확인\",",
+                  "            429: \"Wait for Retry-After before retrying / Retry-After가 지난 뒤 다시 실행\"",
+                  "        };",
+                  "        return fail(\"HTTP \" + status + \" · \" + (action[status] || \"Check the response / 응답 확인\"));",
+                  "    }",
+                  "    let data;",
+                  "    try { data = pm.response.json(); } catch (_) { return fail(\"Invalid JSON / JSON 형식 오류\"); }",
+                  "    if (!data || typeof data !== \"object\" || Array.isArray(data) || data.error) {",
+                  "        return fail(\"Invalid response / 응답 형식 오류\");",
+                  "    }",
+                  "    if (data.source_edition !== \"recent\" || data.series_type !== \"latest_completed_edition\" ||",
+                  "        data.adjusted !== true || data.currency !== \"KRW\" || data.timezone !== \"Asia/Seoul\" ||",
+                  "        data.frequency !== \"day\" || !Array.isArray(data.stock_frequencies) ||",
+                  "        !data.stock_frequencies.includes(\"day\") || !day(data.from_available) || !day(data.to_available) ||",
+                  "        data.from_available > data.to_available || !Number.isSafeInteger(data.session_count) || data.session_count < 0) {",
+                  "        return fail(\"Check recent daily coverage / recent 일봉 판본·제공 기간·거래일 수 확인\");",
+                  "    }",
+                  "    const first = data.first_session, last = data.last_session;",
+                  "    if (!data.session_count && first === null && last === null) {",
+                  "        return skip(\"No covered sessions / 해당 범위 내 거래일 0일\");",
+                  "    }",
+                  "    if (!day(first) || !day(last) || first < data.from_available || first > last || last > data.to_available ||",
+                  "        !data.session_count || (first === last) !== (data.session_count === 1) ||",
+                  "        data.session_count > 1 + (Date.parse(last) - Date.parse(first)) / 86400000) {",
+                  "        return fail(\"Inconsistent session range / 거래일 범위와 건수 불일치\");",
+                  "    }",
+                  "    return [\"pass\", \"recent · Market coverage only / 시장 거래일 범위 · \" + first + \" – \" + last];",
+                  "}",
+                  "",
+                  "const [state, label] = check();",
+                  "if (state === \"skip\") pm.test.skip(label, () => {});",
+                  "else pm.test(label, () => { if (state === \"fail\") throw new Error(label); });",
+                  "if (pm.visualizer) pm.visualizer.set(\"<p>{{message}}</p>\", {message: label});"
                 ]
               }
             }
