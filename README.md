@@ -2,6 +2,8 @@
 
 Read a three-stock sample, look up a Korean issuer with MCP and compare financial statements with [KosMos](https://kos-mos.kr/developers?utm_source=kosmos_github&utm_campaign=stock_starter). Python 3.9+ works without extra packages.
 
+[Open the Postman collection · Postman에서 삼성전자 조회하기](https://www.postman.com/kosmosdata-5261276/kosmos-korean-stocks/collection/eg8rnle/kosmos-korean-stocks) · [Set up an AI tool](https://kos-mos.kr/korean-stocks/mcp) · [AI 도구 연결 방법](https://kos-mos.kr/ko/korean-stocks/mcp)
+
 ### [Compare reporting dates in Colab · 공시 기준일 비교하기](https://colab.research.google.com/github/KosMosData/kosmos-korean-stocks-examples/blob/main/quickstart.ipynb)
 
 Do two Korean companies report for the same date? Pick Samsung Electronics, SK hynix or Oricom and check it against another company using the public filing directory. The first three code cells show the stock codes, markets at filing, period ends and public sources without a KosMos account or key. Open **Daily closes** for your selection. If both dates match, **Compare both companies** takes the pair to the web app in the same order. Sign in and activate free personal Stocks Basic to run the web queries.
@@ -110,9 +112,11 @@ When a request returns 429, check the retry interval before trying again. A 403 
 
 ## Try Postman without a key · 키 없이 Postman으로 시작하기
 
-[Import the collection](https://raw.githubusercontent.com/KosMosData/kosmos-korean-stocks-examples/main/KosMos.postman_collection.json) into a private workspace. In folder 01, send **Initialize MCP → Ready → Get Korean issuer**. Open **Visualize** on the last response. Check the reporting period and use the English or Korean link to try the same issuer in Stocks Basic.
+**Samsung Electronics (005930)** is the default. For SK hynix, set the local variable `code` to `000660`. Keep both leading zeros.
 
-개인 워크스페이스에 컬렉션을 가져오세요. 01 폴더에서 위 세 요청을 순서대로 보내고 마지막 응답의 **Visualize**를 여세요. 종목코드와 보고기간 말일을 확인한 뒤 같은 기업으로 무료 API를 시작할 수 있습니다.
+[Import the JSON](https://raw.githubusercontent.com/KosMosData/kosmos-korean-stocks-examples/main/KosMos.postman_collection.json) into a private workspace. In folder 01, send **Initialize MCP → Ready → Get Korean issuer**. Open **Visualize** on the last response. Check the reporting period and use the English or Korean link to try the same issuer in Stocks Basic.
+
+기본 종목은 삼성전자(005930)입니다. SK하이닉스는 로컬 변수 `code`에 `000660`을 입력하세요. 비공개 워크스페이스로 가져온 뒤 01 폴더의 세 요청을 순서대로 보내고 마지막 응답의 **Visualize**를 여세요. 종목코드와 보고기간 말일을 확인한 뒤 같은 기업으로 무료 API를 시작할 수 있습니다.
 
 ## Run the command line example without an account
 
