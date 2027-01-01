@@ -10,6 +10,12 @@ Read a three-stock sample, look up a Korean issuer with MCP and compare financia
 
 [Open the Postman collection · Postman에서 삼성전자 조회하기](https://www.postman.com/kosmosdata-5261276/kosmos-korean-stocks/collection/eg8rnle/kosmos-korean-stocks) · [Set up an AI tool](https://kos-mos.kr/korean-stocks/mcp) · [AI 도구 연결 방법](https://kos-mos.kr/ko/korean-stocks/mcp)
 
+### Did Excel turn `000660` into `660`? · 엑셀에서 종목코드 앞의 0이 사라졌나요?
+
+[Check a column of Korean stock codes](https://kos-mos.kr/developers?utm_source=kosmos_github&utm_campaign=stock_starter#code-checker) in your browser. Paste one column without a header. Open a suggested match to check the company, then copy the column into cells formatted as text. This also protects codes like `0127E0` that spreadsheets can read as numbers.
+
+[한국 종목코드 한 열 검사하기](https://kos-mos.kr/ko/developers?utm_source=kosmos_github&utm_campaign=stock_starter#code-checker)에서 제목을 빼고 한 열을 붙여 넣으세요. 복원 후보를 눌러 기업명을 확인하고, 붙여 넣을 열을 먼저 텍스트로 설정하세요. `0127E0` 같은 코드가 숫자로 바뀌는 것도 막을 수 있습니다.
+
 ### [Compare reporting dates in Colab · 공시 기준일 비교하기](https://colab.research.google.com/github/KosMosData/kosmos-korean-stocks-examples/blob/main/quickstart.ipynb)
 
 Do two Korean companies report for the same date? Pick Samsung Electronics, SK hynix or Oricom and check it against another company using the public filing directory. The first three code cells show the stock codes, markets at filing, period ends and public sources without a KosMos account or key. Open **Daily closes** for your selection. If both dates match, **Compare both companies** takes the pair to the web app in the same order. Sign in and activate free personal Stocks Basic to run the web queries.
