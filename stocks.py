@@ -38,8 +38,8 @@ def request(path, *, private=False, rpc=None):
             return None
         if rpc and reply.status != 200:
             raise ValueError("Expected MCP response")
-        if private and path.startswith("/api/v1/reference/tickers/") and reply.status != 200:
-            raise ValueError("Expected a complete issuer profile")
+        if private and path.startswith(("/api/v1/reference/tickers/", "/api/v1/research/fundamentals?")) and reply.status != 200:
+            raise ValueError("Expected a complete company response")
         return json.load(reply)
 
 
@@ -76,14 +76,45 @@ def profile(code):
     print("FSS OpenDART", data["source_url"])
 
 
-def compare():
-    data = request("/api/v1/research/fundamentals?symbols=005930,000660", private=True)
-    print("code | name | period end | basis | currency | total assets | balance check")
-    for row in data["results"]:
-        print(row["code"], row["name"], row["period_end"], row["basis"], row["currency"],
-              row["total_assets"], row["balance_check"], sep=" | ")
-    if not data["results"]:
-        print("No matches in this edition.")
+def compare(codes):
+    path = "/api/v1/research/fundamentals?symbols=" + ",".join(codes)
+    # The default page contains only ten companies. Do not spend a second request.
+    if len(codes) > 10:
+        path += f"&limit={len(codes)}"
+    data = request(path, private=True)
+    if not isinstance(data, dict):
+        raise ValueError("Expected a company list.")
+    rows = data.get("results")
+    outside = data.get("outside_directory")
+    if (not isinstance(rows, list) or not isinstance(outside, list)
+            or data.get("next_cursor", False) is not None
+            or not all(type(data.get(k)) is int and data[k] == len(rows) for k in ("count", "total"))
+            or not all(isinstance(row, dict) and isinstance(row.get("code"), str) for row in rows)
+            or not all(isinstance(code, str) for code in outside)):
+        raise ValueError("Incomplete company response.")
+    received = [row["code"] for row in rows] + outside
+    if sorted(received) != sorted(codes):
+        raise ValueError("Unexpected company list.")
+    by_code = {row["code"]: row for row in rows}
+    lines = ["code | name | period end | basis | currency | total assets | balance check"]
+    for code in codes:
+        if code in outside:
+            lines.append(code + " | Outside this edition")
+            continue
+        row = by_code[code]
+        amount = row["total_assets"]
+        if (not isinstance(row["name"], str) or not row["name"].strip() or not row["name"].isprintable()
+                or not isinstance(row["period_end"], str)
+                or date.fromisoformat(row["period_end"]).isoformat() != row["period_end"]
+                or row["basis"] not in ("consolidated", "separate")
+                or not isinstance(row["currency"], str) or not re.fullmatch("[A-Z]{3}", row["currency"])
+                or row["balance_check"] not in ("matched", "incomplete", "source_mismatch")
+                or (amount is not None and (not isinstance(amount, str)
+                    or not re.fullmatch(r"-?[0-9]+(?:[.][0-9]+)?", amount)))):
+            raise ValueError("Unexpected financial statement.")
+        lines.append(" | ".join([code, row["name"], row["period_end"], row["basis"], row["currency"],
+                                 "N/A" if amount is None else amount, row["balance_check"]]))
+    print("\n".join(lines))
 
 
 def filings(code):
@@ -190,6 +221,9 @@ def main():
     tasks = parser.add_subparsers(dest="task", required=True)
     for task in ("sample", "compare", "issuer", "filings", "snapshot"):
         sub = tasks.add_parser(task)
+        if task == "compare":
+            sub.add_argument("codes", nargs="*", metavar="CODE", default=["005930", "000660"],
+                             help="1 to 20 distinct six-character codes (default: 005930 000660)")
         if task in ("issuer", "filings", "snapshot"):
             sub.add_argument("code", nargs="?", default="005930")
     detail = tasks.add_parser("profile", help="Look up one filing profile with your Stocks Basic app key")
@@ -203,7 +237,10 @@ def main():
     if args.task == "sample":
         sample()
     elif args.task == "compare":
-        compare()
+        if (not 1 <= len(args.codes) <= 20 or len(set(args.codes)) != len(args.codes)
+                or any(not re.fullmatch("[0-9A-Z]{6}", code) for code in args.codes)):
+            parser.error("Use 1 to 20 distinct six-character codes, e.g. 000660 005930.")
+        compare(args.codes)
     elif args.task == "issuer":
         issuer(args.code)
     elif args.task == "profile":

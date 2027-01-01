@@ -1,4 +1,5 @@
 import io
+import json
 import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
@@ -40,3 +41,48 @@ class ClientTests(unittest.TestCase):
             Client(api_key="").filings("000660")
         with self.assertRaises(ValueError):
             self.client.daily("005930", "2026-06-05", "2026-06-04")
+
+    def test_up_to_twenty_companies_in_one_request(self):
+        codes = ["0120G0", "000660"] + [f"{i:06d}" for i in range(18)]
+        for n in (1, 10, 11, 20):
+            rows = [{"code": c} for c in codes[1:n]]
+            payload = dict(results=rows, total=n-1, count=n-1, next_cursor=None,
+                           outside_directory=[codes[0]])
+            reply = io.BytesIO(json.dumps(payload).encode())
+            reply.status = 200
+            with patch.object(self.client._http, "open", return_value=reply) as http:
+                self.assertEqual(self.client.fundamentals(*codes[:n]), payload)
+                http.assert_called_once()
+                req = http.call_args.args[0]
+                url = "https://kos-mos.kr/api/v1/research/fundamentals?symbols=" + ",".join(codes[:n])
+                self.assertEqual(req.full_url, url + (f"&limit={n}" if n > 10 else ""))
+
+    def test_reject_bad_lists_without_sending(self):
+        with patch.object(self.client._http, "open") as http:
+            for codes in ([], ["000660"]*2, ["0120g0"], [f"{i:06d}" for i in range(21)]):
+                with self.assertRaises(ValueError):
+                    self.client.fundamentals(*codes)
+            http.assert_not_called()
+
+    def test_no_silent_partial_results(self):
+        packet = dict(results=[{"code": "000660"}], total=1, count=1, next_cursor=None,
+                      outside_directory=["0120G0"])
+        for changed in ({"count": True}, {"total": 2}, {"next_cursor": "more"}, {"results": [None]},
+                        {"results": [{"code": "005930"}]}, {"outside_directory": []},
+                        {"outside_directory": ["000660", "0120G0"]}):
+            reply = io.BytesIO(json.dumps({**packet, **changed}).encode())
+            reply.status = 200
+            with patch.object(self.client._http, "open", return_value=reply) as http:
+                with self.assertRaises(KosMosError):
+                    self.client.fundamentals("000660", "0120G0")
+                http.assert_called_once()
+
+    def test_partial_http_status_is_not_success(self):
+        packet = dict(results=[{"code": "000660"}], total=1, count=1,
+                      next_cursor=None, outside_directory=[])
+        reply = io.BytesIO(json.dumps(packet).encode())
+        reply.status = 206
+        with patch.object(self.client._http, "open", return_value=reply) as http:
+            with self.assertRaises(KosMosError):
+                self.client.fundamentals("000660")
+            http.assert_called_once()

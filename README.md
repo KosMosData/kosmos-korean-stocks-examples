@@ -10,6 +10,8 @@ Read a three-stock sample, look up a Korean issuer with MCP and compare financia
 
 [Open the Postman collection · Postman에서 삼성전자 조회하기](https://www.postman.com/kosmosdata-5261276/kosmos-korean-stocks/collection/eg8rnle/kosmos-korean-stocks) · [Set up an AI tool](https://kos-mos.kr/korean-stocks/mcp) · [AI 도구 연결 방법](https://kos-mos.kr/ko/korean-stocks/mcp)
 
+[Compare up to 20 companies in Python · 관심 기업 20곳까지 재무 비교하기](#compare-a-watchlist) · Stocks Basic
+
 ### Did Excel turn `000660` into `660`? · 엑셀에서 종목코드 앞의 0이 사라졌나요?
 
 [Check a column of Korean stock codes](https://kos-mos.kr/developers?utm_source=kosmos_github&utm_campaign=stock_starter#code-checker) in your browser. Paste one column without a header. Open a suggested match to check the company, then copy the column into cells formatted as text. This also protects codes like `0127E0` that spreadsheets can read as numbers.
@@ -108,6 +110,10 @@ except KosMosError as error:
     print(error.status, error.retry_after)
 ```
 
+**Comparing 11–20 companies?** The v1.0.0 wheel returns just the first 10 matches. Use the [standalone comparison](#compare-a-watchlist) below. The [current Python source](kosmos_stocks.py) also checks that every requested code is accounted for in `results` or `outside_directory`.
+
+**11~20종목을 조회할 때** v1.0.0 설치 파일은 첫 10건까지만 반환합니다. 아래의 단독 실행 예제나 최신 소스의 `Client.fundamentals`를 사용하세요. 기존 설치 파일은 그대로 둘 수 있습니다.
+
 | Call | Result |
 | --- | --- |
 | `client.filings("005930")` | First page from the publication day |
@@ -204,6 +210,22 @@ gemini extensions install https://github.com/KosMosData/kosmos-korean-stocks-exa
 
 Try asking in Korean or English. “Find 삼성전자 with search_korean_issuers on KOSPI, then check 005930 with get_korean_issuer. Cite the period end and original source.” If you see a different company, check the six-character code and market before continuing.
 
+## Compare a watchlist
+
+**Up to 20 companies in one request · 관심 기업 최대 20곳을 한 번에 비교하세요**
+
+Choose 1–20 distinct codes. Save the current [stocks.py](https://github.com/KosMosData/kosmos-korean-stocks-examples/blob/main/stocks.py) from `main` and set your personal Stocks Basic key as shown below. This standalone script uses the Python standard library.
+
+최신 [stocks.py](https://github.com/KosMosData/kosmos-korean-stocks-examples/blob/main/stocks.py)를 저장하고 아래 안내에 따라 개인용 Stocks Basic 키를 설정하세요. 원하는 종목코드 1~20개를 중복 없이 띄어 쓰면 입력 순서대로 비교표가 나옵니다. 앞자리 0과 영문자를 그대로 두세요.
+
+```sh
+python3 -I stocks.py compare 000660 005930 0120G0
+```
+
+Read the period end, statement basis, currency and balance check before comparing assets. `N/A` means the amount is unavailable. `Outside this edition` means the code is absent from this set of statements. Running `compare` without codes keeps the Samsung Electronics and SK hynix example.
+
+총자산을 비교하기 전에 보고기간 말일, 연결·별도 기준, 통화와 재무상태표 검산 결과를 확인하세요. `N/A`는 금액 미확인, `Outside this edition`은 해당 공시 자료에 없는 코드입니다. 종목을 생략하면 삼성전자와 SK하이닉스를 비교합니다.
+
 ## Compare companies and read DART filings
 
 Get a [free personal Stocks Basic key](https://kos-mos.kr/signup?view=keys). Use your local secret manager to set the environment variable `KOSMOS_API_KEY`. Keep it out of source files, issue reports, prompts and command history. This Bash example reads it without echoing it and discards it when the subshell exits.
@@ -213,12 +235,12 @@ Get a [free personal Stocks Basic key](https://kos-mos.kr/signup?view=keys). Use
   read -rs -p 'KosMos API key: ' KOSMOS_API_KEY
   echo
   export KOSMOS_API_KEY
-  python3 stocks.py compare
-  python3 stocks.py filings 005930
+  python3 -I stocks.py compare 000660 005930 0120G0
+  python3 -I stocks.py filings 005930
 )
 ```
 
-Compare the period end, consolidation basis and currency before comparing total assets. Keep the balance check next to each figure. [Follow a DART receipt](https://kos-mos.kr/tutorials?utm_source=kosmos_github&utm_campaign=filing_period#compare-filings) to check the report name and original filing. The filings command reads one published day and the first page. A company can have no filing that day.
+Keep the balance check next to each figure. [Follow a DART receipt](https://kos-mos.kr/tutorials?utm_source=kosmos_github&utm_campaign=filing_period#compare-filings) to check the report name and original filing. The filings command reads one published day and the first page. A company can have no filing that day.
 
 ## Optional real-time data
 
@@ -236,7 +258,7 @@ If a request fails, check the key for 401, dataset access for 403 and data avail
 - 오리콤을 찾았다면 앱 키를 설정한 뒤 `python3 -I stocks.py profile 010470`으로 같은 기업의 업종과 공시 기준일을 조회하세요.
 - `sample`로 고정 예시 3종목의 등락률을 계산합니다. 전일 종가나 관측값이 없으면 해당 행을 남기고 `N/A`를 표시합니다.
 - `issuer 005930`으로 삼성전자의 공시 기준 시장, 보고 기준일, 회사 페이지와 금융감독원 OpenDART 출처를 확인합니다. 검색, 코드 조회, 고정 예시는 모두 가입이나 키 없이 실행할 수 있습니다.
-- [무료 개인용 키](https://kos-mos.kr/ko/signup?view=keys)를 발급한 뒤 위 Bash 예제를 실행하면 `compare`로 삼성전자와 SK하이닉스의 재무 기준을 대조하고 `filings 005930`으로 해당 발행일의 공시 원문을 찾습니다. [Python과 공시 조회](https://kos-mos.kr/ko/docs/rest/quickstart#python-filings)에서 요청과 응답을 확인하세요.
+- [무료 개인용 키](https://kos-mos.kr/ko/signup?view=keys)를 설정한 뒤 위 Bash 예제를 실행하면 `compare`로 세 기업의 재무 기준을 대조하고 `filings 005930`으로 해당 발행일의 공시 원문을 찾습니다. [Python과 공시 조회](https://kos-mos.kr/ko/docs/rest/quickstart#python-filings)에서 요청과 응답을 확인하세요.
 - `snapshot 005930`은 [유료 시세 권한](https://kos-mos.kr/ko/docs/kr-market)이 필요합니다. 거래 시각과 영업일을 먼저 확인하세요.
 
 [REST quickstart](https://kos-mos.kr/docs/rest/quickstart) · [MCP 연결](https://kos-mos.kr/ko/docs/ai-tools/quickstart#issuer-call) · [Service status](https://kos-mos.kr/system)

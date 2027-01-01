@@ -165,6 +165,67 @@ class ProfileTest(unittest.TestCase):
             self.assertEqual(len(self.invoke("000660", packet=data, ok=False)[0]), 1)
         self.assertEqual(len(self.invoke("000660", packet=packet, status=202, ok=False)[0]), 1)
 
+class CompareTests(unittest.TestCase):
+    def invoke(self, codes, data, ok=True, status=200):
+        out, err = io.StringIO(), io.StringIO()
+        with patch.dict(os.environ, {"KOSMOS_API_KEY": "test-value"}, clear=True), \
+                patch.object(sys, "argv", ["stocks.py", "compare", *codes]), \
+                patch.object(OpenerDirector, "open", return_value=reply(data, status)) as http, \
+                redirect_stdout(out), redirect_stderr(err):
+            if ok:
+                stocks.main()
+            else:
+                with self.assertRaises((ValueError, SystemExit)):
+                    stocks.main()
+                self.assertEqual(out.getvalue(), "")
+        self.assertNotIn("test-value", out.getvalue() + err.getvalue())
+        return out.getvalue(), [call.args[0].full_url for call in http.call_args_list]
+
+    def packet(self, codes):
+        rows = [dict(code=c, name="Test", period_end="2026-09-30", basis="separate",
+                     currency="KRW", total_assets="1234", balance_check="matched")
+                for c in reversed(codes)]
+        return dict(results=rows, count=len(rows), total=len(rows), outside_directory=[], next_cursor=None)
+
+    def test_default_and_watchlist(self):
+        codes = ["0120G0", "000660"] + [f"{i:06d}" for i in range(18)]
+        for selected in ([], codes[:1], codes[:10], codes[:11], codes):
+            expected = selected or ["005930", "000660"]
+            table, requests = self.invoke(selected, self.packet(expected))
+            path = "https://kos-mos.kr/api/v1/research/fundamentals?symbols=" + ",".join(expected)
+            self.assertEqual(requests, [path + (f"&limit={len(expected)}" if len(expected) > 10 else "")])
+            self.assertEqual([r[:6] for r in table.splitlines()[1:]], expected)
+
+    def test_missing_amount_and_unknown_issuer_are_distinct(self):
+        packet = self.packet(["0120G0"])
+        packet["results"][0].update(total_assets=None, balance_check="incomplete")
+        packet["outside_directory"] = ["99999Z"]
+        table, requests = self.invoke(["0120G0", "99999Z"], packet)
+        self.assertIn("N/A | incomplete", table)
+        self.assertIn("99999Z | Outside this edition", table)
+        self.assertEqual(len(requests), 1)
+
+    def test_stop_before_printing_bad_or_partial_data(self):
+        codes = ["000660", "0120G0"]
+        self.invoke(codes, self.packet(codes), False, status=206)
+        for change in ({"balance_check": "invalid"}, {"total_assets": 0},
+                       {"period_end": "2026-02-30"}, {"name": "broken\nrow"}):
+            payload = self.packet(codes)
+            payload["results"][0].update(change)
+            self.invoke(codes, payload, False)
+        packet = self.packet(codes)
+        packet["results"][0].update(total_assets="0", balance_check="source_mismatch")
+        self.assertIn("0 | source_mismatch", self.invoke(codes, packet)[0])
+
+    def test_no_partial_table_or_accidental_fallback(self):
+        for codes in (["660"], ["0120G0", "0120G0"], [f"{i:06d}" for i in range(21)]):
+            self.assertEqual(self.invoke(codes, {}, False)[1], [])
+        codes = ["0120G0", "000660"]
+        for change in ({"next_cursor": "more"}, {"total": 3}, {"count": 1}, {"outside_directory": codes},
+                       {"results": self.packet(["0120G0", "0120G0"])["results"]},
+                       {"results": self.packet(["0120G0", "005930"])["results"]}):
+            self.assertEqual(len(self.invoke(codes, {**self.packet(codes), **change}, False)[1]), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

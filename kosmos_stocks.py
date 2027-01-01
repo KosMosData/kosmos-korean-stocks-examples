@@ -55,6 +55,8 @@ class Client:
             with self._http.open(request, timeout=self.timeout) as response:
                 if response.status == 202 and rpc and "id" not in rpc:
                     return None
+                if path.startswith("/api/v1/research/fundamentals?") and response.status != 200:
+                    raise KosMosError("Incomplete company response.", response.status)
                 result = json.load(response)
                 if not isinstance(result, dict):
                     raise KosMosError("Unexpected response format.")
@@ -108,9 +110,26 @@ class Client:
         return self._issuers("search_korean_issuers", params)
 
     def fundamentals(self, *codes):
-        if not codes:
-            raise ValueError("Supply at least one stock code.")
-        return self._request("/api/v1/research/fundamentals?symbols=" + ",".join(map(_code, codes)), auth=True)
+        """Return one complete page for 1–20 codes. See outside_directory for absent codes."""
+        if not 1 <= len(codes) <= 20 or len(set(map(_code, codes))) != len(codes):
+            raise ValueError("Supply 1 to 20 distinct stock codes.")
+        path = "/api/v1/research/fundamentals?symbols=" + ",".join(codes)
+        # The default page contains only ten companies. Do not spend a second request.
+        if len(codes) > 10:
+            path += f"&limit={len(codes)}"
+        data = self._request(path, auth=True)
+        rows = data.get("results")
+        outside = data.get("outside_directory")
+        if (not isinstance(rows, list) or not isinstance(outside, list)
+                or data.get("next_cursor", False) is not None
+                or not all(type(data.get(k)) is int and data[k] == len(rows) for k in ("count", "total"))
+                or not all(isinstance(row, dict) and isinstance(row.get("code"), str) for row in rows)
+                or not all(isinstance(code, str) for code in outside)):
+            raise KosMosError("Incomplete company response.")
+        received = [row["code"] for row in rows] + outside
+        if sorted(received) != sorted(codes):
+            raise KosMosError("Unexpected company list.")
+        return data
 
     def filings(self, code):
         return self._request("/api/v1/filings/index?ticker=" + _code(code), auth=True)
