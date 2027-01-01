@@ -2,9 +2,15 @@
 
 Read a three-stock sample, look up a Korean issuer with MCP and compare financial statements with [KosMos](https://kos-mos.kr/docs/client-libraries?utm_source=kosmos_github&utm_campaign=stock_starter). Python 3.9+ works without extra packages.
 
+### [Compare reporting dates in Colab · 공시 기준일 비교하기](https://colab.research.google.com/github/KosMosData/kosmos-korean-stocks-examples/blob/main/quickstart.ipynb)
+
+Do two Korean companies report for the same date? Pick Samsung Electronics, SK hynix or Oricom and check it against another company using the public filing directory. You’ll see each code, the market at filing, the reporting period end and the original source. No KosMos account or key needed.
+
+삼성전자·SK하이닉스·오리콤 중 한 곳을 골라 다른 한 곳과 공시 기준일을 비교하세요. KosMos 가입 없이 종목코드, 공시 기준 시장, 보고기간 말일과 출처를 확인할 수 있습니다. 선택한 회사의 재무 요약은 개인용 Stocks Basic에서 무료로 이어서 볼 수 있습니다.
+
 ## Install the official Python client
 
-Python 3.9+ with the standard library. Start with [Google Colab](https://colab.research.google.com/github/KosMosData/kosmos-korean-stocks-examples/blob/main/quickstart.ipynb), import [the Postman collection](https://raw.githubusercontent.com/KosMosData/kosmos-korean-stocks-examples/main/KosMos.postman_collection.json), or install a [versioned release](https://github.com/KosMosData/kosmos-korean-stocks-examples/releases/tag/v1.0.0).
+Python 3.9+ with the standard library. Import [the Postman collection](https://raw.githubusercontent.com/KosMosData/kosmos-korean-stocks-examples/main/KosMos.postman_collection.json), or install a [versioned release](https://github.com/KosMosData/kosmos-korean-stocks-examples/releases/tag/v1.0.0).
 
 ```sh
 python3 -m pip install https://github.com/KosMosData/kosmos-korean-stocks-examples/releases/download/v1.0.0/kosmos_korean_stocks-1.0.0-py3-none-any.whl
@@ -37,7 +43,7 @@ except KosMosError as error:
 | `client.daily("005930", start, end)` | Recent daily bars with ISO dates inside the available window |
 | `client.snapshot("005930")` | Real-time access required. Observations can expire. |
 
-When a request returns 429, check the retry interval before trying again. A 403 indicates an access decision. Check [plans](https://kos-mos.kr/pricing?utm_source=kosmos_github) and [data checks](https://kos-mos.kr/data-quality?utm_source=kosmos_github). The client does not purchase access or replay requests automatically.
+When a request returns 429, check the retry interval before trying again. A 403 indicates an access decision. Check [plans](https://kos-mos.kr/pricing?utm_source=kosmos_github). The client does not purchase access or replay requests automatically.
 
 ### API clients and coding assistants
 
