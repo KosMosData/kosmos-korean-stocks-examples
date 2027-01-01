@@ -45,14 +45,40 @@ py -3 -m venv .venv-kosmos
 
 Save the next block as `example.py`. In the same terminal, run `python3 -I example.py` on macOS or Linux, or `.\.venv-kosmos\Scripts\python.exe -I example.py` on Windows. On macOS or Linux, use the activation line again when opening a new terminal.
 
-아래 예제를 `example.py`로 저장하고 같은 터미널에서 운영체제에 맞는 명령으로 실행하세요. 고정 샘플 3종목을 확인한 뒤 삼성전자 코드를 직접 조회하고 이름으로 검색합니다. [한국어 설치 안내](https://kos-mos.kr/ko/developers?utm_source=kosmos_github&utm_campaign=stock_starter#python-setup)
+아래 예제를 `example.py`로 저장하고 같은 터미널에서 운영체제에 맞는 명령으로 실행하세요. 가입이나 키 없이 삼성전자의 공시 당시 시장, 보고기간 말일과 OpenDART 출처를 확인합니다. [한국어 설치 안내](https://kos-mos.kr/ko/developers?utm_source=kosmos_github&utm_campaign=stock_starter#python-setup)
+
+Check Samsung Electronics by code without an account or key. Compare the market and period end with the [company profile](https://kos-mos.kr/quote/005930) · [삼성전자 기업 정보](https://kos-mos.kr/ko/quote/005930).
+
+```python
+from kosmos_stocks import Client, KosMosError
+
+code = "005930"
+try:
+    packet = Client(api_key="").issuer(code)
+except KosMosError as error:
+    print(error)
+    if error.status == 429:
+        print("Retry-After", error.retry_after)
+else:
+    rows = packet["results"]
+    row = rows[0] if len(rows) == 1 else {}
+    if (isinstance(row, dict) and row.get("code") == code
+            and all(row.get(k) for k in ("name", "market", "period_end", "profile_url"))
+            and packet.get("source") and packet.get("source_url")):
+        print(code, row["name"], row["market"], row["period_end"])
+        print(packet["source"], packet["source_url"])
+        print(row["profile_url"])
+    else:
+        print("Check the stock code and filing source. 종목코드와 공시 출처를 확인하세요.")
+```
+
+**Optional · 선택 실습** — Search by name and read the fixed three-stock sample. 회사명으로 검색하고 고정 예제 3종목을 확인하세요.
 
 ```python
 from kosmos_stocks import Client
-client = Client()
-print([r["code"] for r in client.sample()["results"]])
-print(client.issuer("005930")["results"])
+client = Client(api_key="")
 print(client.search("삼성전자", market="KOSPI")["results"])
+print([r["code"] for r in client.sample()["results"]])
 ```
 
 The sample and issuer directory work without a key. For personal use, [get a free key](https://kos-mos.kr/signup?view=trial-en-005930&utm_source=kosmos_github) and activate Stocks Basic. Set `KOSMOS_API_KEY` privately in your environment before starting Python. Keep stock codes as text.
