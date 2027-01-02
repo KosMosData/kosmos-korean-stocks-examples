@@ -2,6 +2,8 @@
 
 [Install the Python client · Python 설치](#python-install)  ·  [Latest published close · 최근 수정종가](#published-close)
 
+**[Get Samsung’s adjusted close in Colab · Colab에서 삼성전자 수정종가 조회하기](https://colab.research.google.com/github/KosMosData/kosmos-korean-stocks-examples/blob/main/daily-close.ipynb)** · Free personal Stocks Basic key required · 개인용 무료 앱 키 필요
+
 **[Look up a company in your browser](https://kos-mos.kr/developers?utm_source=kosmos_github&utm_campaign=stock_starter#try-issuer) · [설치 없이 한국 기업 조회하기](https://kos-mos.kr/ko/developers?utm_source=kosmos_github&utm_campaign=stock_starter#try-issuer)**
 
 Search by company name or stock code. If `SK` returns several matches, enter `034730` for SK or `000660` for SK hynix. Check the filing market, reporting period end and source without installing anything, signing in or using an API key.
@@ -192,9 +194,9 @@ For the next run, use the last date you verified in the output. Keep your previo
 
 ## Run the Python examples · Python 실습
 
-Open a **new, empty folder**. If you already use `StocksClient`, keep its environment. Both clients import as `kosmos_stocks`, so install this example’s `Client` in a separate environment. You can skip setup in Colab.
+Open a **new, empty folder**. If you already use `StocksClient`, keep its environment. Both clients import as `kosmos_stocks`, so install this example’s `Client` in a separate environment. In Colab, run the install cell in the notebook you choose. The reporting dates notebook uses v1.0.0. For the latest published close, use the v1.1.0 notebook linked above.
 
-새 빈 폴더에서 시작하세요. 기존 SDK의 `StocksClient`와 이 실습의 `Client`는 모듈 이름이 같습니다. 기존 설치를 그대로 두고 아래처럼 실습용 가상환경을 만드세요. Colab에서는 설치 단계를 건너뜁니다.
+새 빈 폴더에서 시작하세요. 기존 SDK의 `StocksClient`와 이 실습의 `Client`는 모듈 이름이 같습니다. 기존 설치를 그대로 두고 아래처럼 실습용 가상환경을 만드세요. Colab에서는 선택한 노트북의 설치 셀을 실행하세요. 공시 기준일 비교는 v1.0.0을 사용합니다. 최근 수정종가 조회는 위에 연결된 v1.1.0 노트북에서 실행하세요.
 
 **macOS · Linux**
 
