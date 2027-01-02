@@ -84,6 +84,15 @@ To request Samsung Electronics (`005930.KS`) through December 15, use December 1
 
 삼성전자 일봉을 12월 15일까지 받으려면 yfinance의 **종료일**에 12월 16일을 넣습니다. [종목과 날짜를 바꿔 네 도구의 코드 보기](https://kos-mos.kr/ko/compare/python-korean-stocks#python-prices)에서 종료일을 비교해 보세요. 날짜가 범위에 들어가도 그날의 일봉이 없을 수 있습니다.
 
+To request December 14 and 15 in the examples above, enter these dates. 아래 값은 12월 14일과 15일 이틀을 조회할 때 쓰는 날짜입니다.
+
+| Tool · 도구 | Start · 시작일 | End · 종료일 |
+|---|---|---|
+| yfinance · `Ticker.history` | `2026-12-14` | `2026-12-16` |
+| pykrx · `get_market_ohlcv` (`adjusted=True`) | `20261214` | `20261215` |
+| FinanceDataReader · `NAVER:005930` | `2026-12-14` | `2026-12-15` |
+| KosMos · `Client.daily` | `2026-12-14` | `2026-12-15` |
+
 [Check your returned dates in Colab · 받은 날짜 대조하기](https://colab.research.google.com/github/KosMosData/kosmos-korean-stocks-examples/blob/main/yfinance-dates.ipynb) · [Jupyter notebook · 노트북 원본](yfinance-dates.ipynb)
 
 ### What’s the latest published close? · 마지막 발행일의 종가 조회
