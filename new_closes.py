@@ -30,7 +30,16 @@ def get(path):
         raise SystemExit("Unset KOSMOS_ORIGIN to use the official API.")
     key = os.getenv("KOSMOS_API_KEY", "").strip()
     if not key or not key.isascii() or not key.isprintable():
-        raise SystemExit("Set KOSMOS_API_KEY privately in your environment.")
+        guide = "/developers?utm_source=kosmos_github&utm_campaign=stock_starter#code-checker"
+        raise SystemExit(
+            "Set KOSMOS_API_KEY privately in your environment. 앱 키를 로컬 환경 변수로 설정하세요.\n"
+            "For personal use, enable Stocks Basic. 개인용 Stocks Basic을 활성화하세요.\n"
+            "Keys   https://kos-mos.kr/signup?view=keys\n"
+            "키 설정  https://kos-mos.kr/ko/signup?view=keys\n"
+            "Check stock codes without a key · 키 없이 종목코드 검사\n"
+            f"EN  https://kos-mos.kr{guide}\n"
+            f"KO  https://kos-mos.kr/ko{guide}"
+        )
     req = Request(origin + path, headers={"Accept": "application/json"})
     req.add_unredirected_header("Authorization", "Bearer " + key)
     with build_opener(NoRedirect).open(req, timeout=30) as response:

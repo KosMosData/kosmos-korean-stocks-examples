@@ -122,6 +122,36 @@ class StocksTest(unittest.TestCase):
             self.assertFalse(self.cli(None, "search", name, ok=False))
 
 
+class FirstRunTest(unittest.TestCase):
+    def test_key_help_is_local_and_matches_the_command(self):
+        for args, section in [
+            (["profile", "0120G0"], "try-issuer"),
+            (["filings", "--name", "ExampleCo"], "try-issuer"),
+            (["compare", "000660", "0120G0"], "compare-filings"),
+            (["snapshot", "0120G0"], "try-issuer"),
+        ]:
+            with patch.dict(os.environ, {}, clear=True), \
+                    patch.object(sys, "argv", ["stocks.py", *args]), \
+                    patch.object(OpenerDirector, "open") as http, \
+                    redirect_stdout(io.StringIO()) as output, self.assertRaises(SystemExit) as stop:
+                stocks.main()
+            http.assert_not_called()
+            self.assertEqual(output.getvalue(), "")
+            msg = str(stop.exception.code)
+            self.assertIn("KOSMOS_API_KEY", msg)
+            self.assertNotIn("ExampleCo", msg)
+            self.assertNotIn("0120G0", msg)
+            self.assertNotIn("000660", msg)
+            for lang in ("", "/ko"):
+                base = "https://kos-mos.kr" + lang
+                self.assertIn(base + "/signup?view=keys", msg)
+                guide = "/tutorials" if section == "compare-filings" else "/developers"
+                self.assertTrue(any(s.startswith(base + guide) and s.endswith("#" + section)
+                                    for s in msg.split()))
+            self.assertEqual("Stocks Basic" in msg, args[0] != "snapshot")
+            self.assertEqual("real-time" in msg, args[0] == "snapshot")
+
+
 class ProfileTest(unittest.TestCase):
     """Public search stays public until the user explicitly requests a REST lookup."""
 

@@ -19,12 +19,36 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
+def key_help(path):
+    # The examples are often downloaded as single files. Keep links static
+    # so request parameters and credentials never appear in the terminal.
+    if path.startswith("/market/"):
+        access = "Snapshots require real-time access. 실시간 시세 권한이 필요합니다."
+    else:
+        access = "For personal use, enable Stocks Basic. 개인용 Stocks Basic을 활성화하세요."
+    if path.startswith("/api/v1/research/fundamentals"):
+        trial = "Compare two sample filings without a key · 키 없이 공시 두 건 비교"
+        guide = "/tutorials?utm_source=kosmos_github&utm_campaign=filing_period#compare-filings"
+    else:
+        trial = "Look up a company without a key · 키 없이 기업 조회"
+        guide = "/developers?utm_source=kosmos_github&utm_campaign=stock_starter#try-issuer"
+    return (
+        "Set KOSMOS_API_KEY privately in your environment. 앱 키를 로컬 환경 변수로 설정하세요.\n"
+        f"{access}\n"
+        f"Keys   {ORIGIN}/signup?view=keys\n"
+        f"키 설정  {ORIGIN}/ko/signup?view=keys\n"
+        f"{trial}\n"
+        f"EN  {ORIGIN}{guide}\n"
+        f"KO  {ORIGIN}/ko{guide}"
+    )
+
+
 def request(path, *, private=False, rpc=None):
     headers = {"Accept": "application/json", "User-Agent": "KosMos-Python-Example/1.0"}
     if private:
         key = os.environ.get("KOSMOS_API_KEY", "").strip()
         if not key or not key.isascii() or not key.isprintable():
-            raise SystemExit("Set KOSMOS_API_KEY locally before running this example.")
+            raise SystemExit(key_help(path))
         headers["Authorization"] = "Bearer " + key
     body = None
     if rpc is not None:

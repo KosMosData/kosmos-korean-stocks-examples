@@ -474,6 +474,20 @@ class NewClosesTest(unittest.TestCase):
                        {"last_session": "2026-12-24"}, {"timezone": "UTC"}):
             self.cli(reply({**COVERAGE, **change}))
 
+    def test_key_help_does_not_send_or_echo_a_watchlist(self):
+        for args in (["--stock", "0120G0"], ["--market", "--symbols", "000660", "0120G0"],
+                     ["--since", "2026-12-18"]):
+            _, msg = self.cli(args=args, key="")
+            self.assertIn("KOSMOS_API_KEY", msg)
+            self.assertIn("Stocks Basic", msg)
+            for lang in ("", "/ko"):
+                base = "https://kos-mos.kr" + lang
+                self.assertIn(base + "/signup?view=keys", msg)
+                self.assertTrue(any(s.startswith(base + "/developers") and s.endswith("#code-checker")
+                                    for s in msg.split()))
+            for value in ("000660", "0120G0", "2026-12-18"):
+                self.assertNotIn(value, msg)
+
     def test_invalid_inputs_make_no_requests(self):
         for day in ("20261218", "2026-02-29", "2026-W51-5", "2026-2-18"):
             self.cli(since=day)
