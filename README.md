@@ -28,6 +28,10 @@ Compare two companies you follow. Run the first three code cells and enter two s
 
 관심 기업 두 곳의 보고기간 말일을 비교해 보세요. 첫 세 코드 셀을 실행하고 세 번째 셀에 삼양바이오팜(`0120G0`)과 네이버(`035420`)처럼 종목코드 두 개를 입력하세요. `peer_code`를 비우면 예시 기업과 비교합니다. KosMos 가입이나 키 없이 공시 당시 시장, 보고기간 말일과 출처를 확인할 수 있습니다.
 
+**Know the names but not the codes?** In the third code cell, check `search_names`. Enter `SK` and `SK hynix` in `code` and `peer_code`, then run the cell. Only enter public company names. Pick the codes from the results, replace the names, uncheck `search_names` and run the cell again.
+
+**회사 이름만 아시나요?** 세 번째 코드 셀에서 `search_names`를 체크하세요. `code`와 `peer_code`에 `SK`와 `SK하이닉스`처럼 공개된 기업명만 넣고 실행하세요. 결과를 보고 이름을 종목코드로 바꾼 뒤 `search_names`를 해제하고 같은 셀을 다시 실행하세요.
+
 **Daily closes** opens the first company’s price search. If the dates match, **Compare both companies** keeps your selection in order. Sign in and activate free personal Stocks Basic to run the web queries.
 
 **일별 종가**에서 첫 기업의 조회 가능 기간을 확인하세요. 두 회사의 보고기간 말일이 같으면 **두 회사 비교**에서 입력한 순서 그대로 이어서 볼 수 있습니다. 웹 조회는 로그인 후 개인용 무료 Stocks Basic을 활성화하면 됩니다.
