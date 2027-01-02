@@ -272,6 +272,26 @@ class CompareTests(unittest.TestCase):
         self.invoke(codes, dict(packet, directory_check=dict(checked_on="2026-12-17", companies=companies)))
         self.assertEqual(self.notices, "")
 
+    def test_financial_edition_is_separate_from_the_statement_period(self):
+        codes = ["0120G0", "005930"]
+        packet = self.packet(codes)
+        table, _ = self.invoke(codes, packet)
+        for state in ("last_verified", "partial", "verified"):
+            actual, calls = self.invoke(codes, dict(packet, refresh_state=state, published_on="2026-12-03"))
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(actual, table)
+            self.assertIn("2026-09-30", table)
+            self.assertIn("2026-12-03", self.notices)
+            self.assertIn("Financials", self.notices)
+            self.assertIn("재무", self.notices)
+            self.assertIn(state, self.notices)
+            self.assertEqual("마지막 확인본" in self.notices, state == "last_verified")
+            self.assertEqual("일부" in self.notices, state == "partial")
+        self.invoke(codes, dict(packet, refresh_state="unexpected", published_on="bad\ndate"))
+        self.assertIn("unconfirmed", self.notices)
+        self.assertNotIn("unexpected", self.notices)
+        self.assertNotIn("bad", self.notices)
+
     def test_default_and_watchlist(self):
         codes = ["0120G0", "000660"] + [f"{i:06d}" for i in range(18)]
         for selected in ([], codes[:1], codes[:10], codes[:11], codes):

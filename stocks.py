@@ -106,6 +106,26 @@ def profile(code):
     print("FSS OpenDART", data["source_url"])
 
 
+def publication_date(day):
+    try:
+        return isinstance(day, str) and date.fromisoformat(day).isoformat() == day
+    except ValueError:
+        return False
+
+
+def financial_notice(data):
+    # published_on belongs to the archive. Each statement has its own period_end.
+    day, state = data.get("published_on"), data.get("refresh_state")
+    explanations = {
+        "last_verified": "Last verified copy. Check for newer filings. 마지막 확인본입니다. 새 공시를 확인하세요.",
+        "partial": "Partial edition. Some data may be missing. 일부 자료가 누락될 수 있습니다.",
+        "verified": "Verified edition. 검증된 자료입니다.",
+    }
+    if not publication_date(day) or not isinstance(state, str) or state not in explanations:
+        return "Financial edition unconfirmed. 재무자료 발행일이나 상태를 확인할 수 없습니다."
+    return f"Financials · 재무자료 {day} {state} · {explanations[state]}"
+
+
 def directory_notices(check, codes, outside):
     # Preserve the table on stdout. Only display locally defined text and validated codes.
     unavailable = ["Exchange list unverified. 거래소 목록과 대조하지 못했습니다."]
@@ -118,12 +138,7 @@ def directory_notices(check, codes, outside):
     if not isinstance(check, dict):
         return unavailable
     day, items = check.get("checked_on"), check.get("companies")
-    if not isinstance(day, str) or not isinstance(items, list) or len(items) != len(codes):
-        return unavailable
-    try:
-        if date.fromisoformat(day).isoformat() != day:
-            return unavailable
-    except ValueError:
+    if not publication_date(day) or not isinstance(items, list) or len(items) != len(codes):
         return unavailable
     lines = []
     for code, item in zip(codes, items):
@@ -176,6 +191,8 @@ def compare(codes):
             raise ValueError("Unexpected financial statement.")
         lines.append(" | ".join([code, row["name"], row["period_end"], row["basis"], row["currency"],
                                  "N/A" if amount is None else amount, row["balance_check"]]))
+    if "refresh_state" in data or "published_on" in data:
+        print(financial_notice(data), file=sys.stderr)
     if "directory_check" in data:
         for line in directory_notices(data["directory_check"], codes, outside):
             print(line, file=sys.stderr)
