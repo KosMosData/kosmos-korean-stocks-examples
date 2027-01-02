@@ -1,4 +1,4 @@
-"""Check one published market session or follow one stock after a date."""
+"""Check a stock, a market session or new daily observations after a date."""
 import argparse
 from datetime import date, timedelta
 from decimal import Decimal
@@ -87,6 +87,10 @@ def new_closes(code, since):
     if start < parse_day(coverage["from_available"]):
         raise SystemExit("Requested history starts before the available range. Check coverage first.")
 
+    return stock_rows(code, coverage, first, start, end)
+
+
+def stock_rows(code, coverage, first, start, end):
     bars = get(f"/api/v1/daily/stocks/{code}?edition=recent&frequency=day&from={start}&to={end}")
     if bars["edition"] != coverage["edition"]:
         raise SystemExit("Edition changed. Run the same command again with your previous date.")
@@ -95,19 +99,26 @@ def new_closes(code, since):
             or not isinstance(rows, list) or type(bars.get("count")) is not int
             or bars["count"] != len(rows) or len(rows) > coverage["session_count"]):
         raise ValueError("Unexpected series.")
-    if bars.get("excluded") != {}:
+    excluded = bars.get("excluded")
+    if excluded != {}:
+        if (not rows and start == end and isinstance(excluded, dict)
+                and list(excluded) == [str(start)] and isinstance(excluded[str(start)], str)
+                and excluded[str(start)].strip()):
+            raise SystemExit(f"{code} was excluded on {start}. Keep your previous date.")
         raise SystemExit("Check exclusions in this date range. Keep your previous date.")
     if not rows:
+        if start == end:
+            raise SystemExit(f"No row for {code} on {start}. Keep your previous date.")
         raise SystemExit("No observations for this stock in the new range. Keep your previous date.")
 
     # Validate every observation before printing any of them.
-    previous = since
+    previous = None
     lines = []
     for row in rows:
         if not isinstance(row, dict) or row.get("symbol") != code:
             raise ValueError("Wrong stock.")
         day = parse_day(row["session_date"])
-        if not (previous < day <= end and day >= first):
+        if not (max(start, first) <= day <= end) or (previous is not None and previous >= day):
             raise ValueError("Unexpected or duplicate session.")
         close_and_volume(row)
         close, volume = row["close"], row["volume"]
@@ -118,15 +129,23 @@ def new_closes(code, since):
     return lines
 
 
-def market_day(requested, symbols):
+def session_range(requested):
     coverage, first, last = published_range()
     day = requested or last
     if not first <= day <= last:
         raise SystemExit(f"Choose a published session from {first} through {last} (Seoul).")
+    return coverage, first, day
+
+
+def market_day(requested, symbols):
+    coverage, _, day = session_range(requested)
     stamp = day.isoformat()
     try:
         data = get(f"/api/v1/daily/sessions/{stamp}?edition=recent")
     except HTTPError as error:
+        if error.code == 429 and symbols:
+            # Keep the exact requested day, even when a new session is published later.
+            http_failure(error, f"python3 -I new_closes.py --stock {symbols[0]} --date {stamp}")
         if error.code != 404:
             raise
         if error.fp is not None:
@@ -179,6 +198,26 @@ def market_day(requested, symbols):
     return lines
 
 
+def http_failure(error, smaller_request=None):
+    if error.fp is not None:
+        error.close()
+    hints = {401: "Check your key.", 403: "Check access in Keys.",
+             404: "Check the code and available coverage.", 422: "Check the date range.",
+             429: "Wait for the request limit to reset."}
+    retry = error.headers.get("Retry-After", "") if error.headers else ""
+    remaining = error.headers.get("X-KosMos-Daily-Rows-Remaining", "") if error.headers else ""
+    if error.code == 429 and re.fullmatch(r"0|[1-9][0-9]{0,8}", remaining):
+        unit = "row" if remaining == "1" else "rows"
+        hint = f"{remaining} daily {unit} left. The allowance resets at midnight KST. Keep your previous date."
+        if remaining != "0" and smaller_request:
+            hint += f" For one stock on the same day, run\n{smaller_request}"
+        hints[429] = hint
+    elif error.code == 429 and re.fullmatch(r"[1-9][0-9]{0,8}", retry):
+        unit = "second" if retry == "1" else "seconds"
+        hints[429] = f"Request limit reached. Try again in {retry} {unit}."
+    raise SystemExit(f"HTTP {error.code}. " + hints.get(error.code, "Check service status."))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -186,17 +225,31 @@ def main():
                       help="Last date already checked for KOSMOS_SYMBOL, excluded (Seoul time)")
     mode.add_argument("--market", nargs="?", const=True, action="append", metavar="YYYY-MM-DD",
                       help="Summarize one session. Defaults to the latest published date. Ignores KOSMOS_SYMBOL.")
+    mode.add_argument("--stock", action="append", metavar="CODE",
+                      help="One stock for one day. Returns at most one row. Ignores KOSMOS_SYMBOL.")
+    parser.add_argument("--date", action="append", metavar="YYYY-MM-DD",
+                        help="Day for --stock (Seoul time). Defaults to the latest published date.")
     parser.add_argument("--symbols", nargs="+", action="append", metavar="CODE",
                         help="Also check these codes locally within the --market response.")
     args = parser.parse_args()
-    if len(args.since or args.market) != 1:
+    if len(args.since or args.market or args.stock) != 1:
         parser.error("Specify one mode once.")
-    value = (args.since or args.market)[0]
+    if args.date and (not args.stock or len(args.date) != 1):
+        parser.error("Use --date once with --stock.")
+    if args.symbols and not args.market:
+        parser.error("--symbols requires --market.")
+    value = (args.since or args.market or args.date or [True])[0]
     try:
         day = None if value is True else parse_day(value)
     except ValueError:
         parser.error("Use a calendar date such as 2026-12-18.")
-    if args.market:
+    if args.stock:
+        code = args.stock[0]
+        if not valid_code(code):
+            parser.error("Use a six-character stock code, e.g. 005930.")
+        coverage, first, chosen = session_range(day)
+        lines = stock_rows(code, coverage, first, chosen, chosen)
+    elif args.market:
         if args.symbols and len(args.symbols) != 1:
             parser.error("Specify --symbols once.")
         codes = args.symbols[0] if args.symbols else []
@@ -204,8 +257,6 @@ def main():
             parser.error("Use distinct six-character codes, e.g. 005930 000660.")
         lines = market_day(day, codes)
     else:
-        if args.symbols:
-            parser.error("--symbols requires --market.")
         code = os.getenv("KOSMOS_SYMBOL", "005930")
         if not valid_code(code):
             parser.error("Set KOSMOS_SYMBOL to a six-character stock code.")
@@ -218,14 +269,6 @@ if __name__ == "__main__":
     try:
         main()
     except HTTPError as error:
-        if error.fp is not None:
-            error.close()
-        hints = {401: "Check your key.", 403: "Check access in Keys.",
-                 404: "Check the code and available coverage.", 422: "Check the date range.",
-                 429: "Wait for the request limit to reset."}
-        retry = error.headers.get("Retry-After", "") if error.headers else ""
-        if error.code == 429 and re.fullmatch(r"[0-9]{1,9}", retry):
-            hints[429] = f"Try again in {retry} seconds."
-        sys.exit(f"HTTP {error.code}. " + hints.get(error.code, "Check service status."))
+        http_failure(error)
     except (ValueError, KeyError, TypeError, OSError, HTTPException):
         sys.exit("Cannot verify the response. Keep your previous date and check service status.")

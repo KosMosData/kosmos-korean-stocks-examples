@@ -82,13 +82,34 @@ Compare two companies you follow. Run the first three code cells and enter two s
 
 **내 관심 종목에 같은 날의 종가가 모두 있을까?** 위 파일을 저장하고 [개인용 무료 Stocks Basic](https://kos-mos.kr/ko/signup?view=keys)을 활성화하세요. 앱 키는 로컬 환경 변수 `KOSMOS_API_KEY`에만 설정하고 서버 주소는 기본값으로 두세요.
 
+**One stock, one day · 한 종목의 하루치 일봉**
+
+```sh
+python3 -I new_closes.py --stock 005930 --date 2026-12-23
+```
+
+This checks Samsung Electronics on the date you choose. For the latest published session, omit `--date` and its value. The script checks coverage, then requests at most one row. If there’s no row on the chosen date, it stops.
+
+삼성전자의 조정 종가와 거래량을 확인하는 예제입니다. 원하는 날짜를 입력하세요. `--date`와 날짜를 함께 빼면 마지막 발행일을 조회합니다. 제공 범위 확인 후 최대 1행을 요청하며, 지정일에 자료가 없으면 그대로 종료합니다.
+
+**Whole market, selected results · 시장 전체에서 관심 종목 찾기**
+
 ```sh
 python3 -I new_closes.py --market --symbols 005930 000660 0120G0
 ```
 
-The script checks coverage, then fetches one day of adjusted prices. It matches codes locally, so checking three stocks takes two requests in total. Stocks Basic allows five requests per 60 seconds across the account. The latest published session can lag the market.
+Both commands use two requests when the date is in range. `--market` downloads the entire session. `--symbols` filters the output on your computer. All returned rows count, even if you display one stock. The latest published session can lag the market.
 
-발행 범위와 해당일의 조정 일봉을 한 번씩 요청합니다. 관심 종목은 받은 자료 안에서 찾으므로 세 종목을 조회해도 총 두 번입니다. Basic은 계정 전체에서 60초당 5회까지 요청할 수 있습니다. 최신 발행일이 최근 거래일보다 늦게 갱신될 수 있습니다.
+두 명령 모두 제공 범위 안의 날짜를 조회할 때 총 2회 요청합니다. `--market`은 그날의 시장 전체 자료를 받습니다. `--symbols`는 내 컴퓨터에서 표시할 종목을 고르므로 한 종목만 표시해도 받은 행 전체가 차감됩니다. 발행 시점에 따라 최근 거래일이 아직 수록되지 않았을 수 있습니다.
+
+| Stocks Basic | What to do after HTTP 429 · 한도 초과 시 |
+| --- | --- |
+| 5 requests per 60 seconds · 60초당 5회 | Wait the indicated number of seconds. 안내된 시간만큼 기다린 뒤 다시 실행하세요. |
+| 60,000 rows per day · 하루 60,000행 | If one row remains, try `--stock`. The allowance resets at midnight in Korea. 1행이 남았다면 `--stock`으로 한 종목을 확인하세요. 한국 시간 자정에 초기화됩니다. |
+
+The daily allowance is shared across your account’s keys, web queries and connected tools. Rejected requests use no rows. Neither command retries automatically.
+
+하루 한도는 계정의 API 키, 웹 조회, 연결 도구가 함께 사용합니다. 거절된 요청은 행을 차감하지 않습니다. 두 명령 모두 자동으로 재시도하지 않습니다.
 
 | Output · 출력 | How to read it · 읽는 법 |
 | --- | --- |
@@ -102,6 +123,10 @@ Omit `--symbols` and the codes for totals only. To pick a date, put `YYYY-MM-DD`
 전체 집계만 보려면 `--symbols`부터 뒤를 지우세요. 날짜를 지정하려면 `--market` 바로 뒤에 `YYYY-MM-DD` 형식으로 입력하세요. 해당 날짜에 자료가 없으면 다른 날짜로 바꾸지 않고 종료합니다.
 
 ### Pick up after a break · 마지막 조회일 이후의 일봉만 받기
+
+Set `KOSMOS_SYMBOL` for the stock you want to follow. It defaults to `005930`. This command does not carry over the code from `--stock` or `--symbols`.
+
+`KOSMOS_SYMBOL`에 이어서 확인할 종목코드를 설정하세요. 기본값은 `005930`입니다. 앞서 `--stock`이나 `--symbols`에 입력한 코드는 자동으로 이어지지 않습니다.
 
 Suppose you checked Samsung Electronics through Friday, December 18. Save [new_closes.py](new_closes.py), keep the same stock code and key, and replace the example date with the **last date you checked** for that stock. Use Python 3.9 or later.
 

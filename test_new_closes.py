@@ -38,17 +38,18 @@ def reply(data, status=200):
 
 class NewClosesTest(unittest.TestCase):
     def cli(self, *responses, since="2026-12-18", symbol="0120G0", start="2026-12-19",
-            args=None, ok=False, key=TEST_KEY, market_day=None):
+            args=None, ok=False, key=TEST_KEY, market_day=None, one_code=None, one_day=None, first=False):
+        script = SCRIPT.with_name("latest_close.py") if first else SCRIPT
         opts = ["--since", since] if args is None else args
         env = {"KOSMOS_API_KEY": key}
         if symbol is not None:
             env["KOSMOS_SYMBOL"] = symbol
         out, err = io.StringIO(), io.StringIO()
-        with patch.dict(os.environ, env, clear=True), patch.object(sys, "argv", [str(SCRIPT), *opts]), \
+        with patch.dict(os.environ, env, clear=True), patch.object(sys, "argv", [str(script), *opts]), \
                 patch.object(OpenerDirector, "open", side_effect=responses) as http, \
                 redirect_stdout(out), redirect_stderr(err):
             try:
-                runpy.run_path(str(SCRIPT), run_name="__main__")
+                runpy.run_path(str(script), run_name="__main__")
             except SystemExit as exc:
                 self.assertFalse(ok, exc.code)
                 self.assertTrue(exc.code)
@@ -61,6 +62,8 @@ class NewClosesTest(unittest.TestCase):
         self.assertEqual(http.call_count, len(responses))
         if market_day is not None:
             paths[1] = f"sessions/{market_day}?edition=recent"
+        if one_code is not None:
+            paths[1] = f"stocks/{one_code}?edition=recent&frequency=day&from={one_day}&to={one_day}"
         for call, path in zip(http.call_args_list, paths):
             request = call.args[0]
             self.assertEqual(request.get_method(), "GET")
@@ -82,6 +85,88 @@ class NewClosesTest(unittest.TestCase):
                 dict(MONDAY, session_date=day, symbol="000001", open="12")]
         return {**META, "from": day, "to": day, "results": rows, "count": 4,
                 "excluded": {"000002": "nonpositive_adjusted_price"}}
+
+    def test_first_example_rejects_arguments_instead_of_ignoring_the_date(self):
+        _, err = self.cli(args=["--date", "2026-12-21"], first=True)
+        self.assertIn("new_closes.py", err)
+
+    def test_first_example_checks_one_complete_consistent_row(self):
+        packet = {**series(MONDAY), "from": "2026-12-23", "to": "2026-12-23",
+                  "results": [dict(MONDAY, session_date="2026-12-23")]}
+        def request(response, ok=False):
+            return self.cli(reply(COVERAGE), response, args=[], start="2026-12-23", first=True, ok=ok)
+        result, _ = request(reply(packet), True)
+        self.assertIn("0120G0 2026-12-23 12.50 KRW 0 shares", result)
+        request(reply(packet, 206))
+        for patch in ({"count": True}, {"edition": "b"*64}, {"excluded": {"2026-12-23": "held"}},
+                      {"results": [dict(packet["results"][0], reported_zero_volume=False)]}):
+            request(reply({**packet, **patch}))
+        for headers, match in (({"Retry-After": "18"}, "18 seconds"),
+                               ({"X-KosMos-Daily-Rows-Remaining": "0"}, "midnight KST")):
+            _, msg = request(HTTPError(ROOT, 429, TEST_KEY, headers, io.BytesIO(TEST_KEY.encode())))
+            self.assertIn(match, msg)
+
+    def one(self, *responses, code="0120G0", day="2026-12-21", ok=False):
+        opts = ["--stock", code] + (["--date", day] if day else [])
+        return self.cli(*responses, args=opts, ok=ok, symbol="000660",
+                        one_code=code, one_day=day or "2026-12-23")
+
+    def test_point_lookup_preserves_code_and_requested_day(self):
+        for sym, day, row in (("0120G0", "2026-12-21", MONDAY), ("005930", None, WEDNESDAY)):
+            stamp = row["session_date"]
+            packet = {**series(dict(row, symbol=sym)), "from": stamp, "to": stamp}
+            out, err = self.one(reply(COVERAGE), reply(packet), code=sym, day=day, ok=True)
+            self.assertFalse(err)
+            self.assertEqual(out, f"Published session · adjusted {sym} {stamp} {row['close']} KRW {row['volume']} shares\n")
+
+    def test_point_lookup_never_silently_substitutes_another_observation(self):
+        packet = {**series(MONDAY), "from": "2026-12-21", "to": "2026-12-21"}
+        for change in ({"to": "2026-12-23"}, {"from": "2026-12-18"}, {"edition": "f"*64},
+                       {"frequency": "week"}, {"count": True}, {"volume_unit": "lots"},
+                       {"adjusted": False}, {"results": [WEDNESDAY]}, {"count": 2, "results": [MONDAY, MONDAY]},
+                       {"excluded": {"2026-12-21": "held"}}, {"results": [dict(MONDAY, symbol="000660")]},
+                       {"results": [dict(MONDAY, reported_zero_volume=False)]}):
+            with self.subTest(change=change):
+                self.one(reply(COVERAGE), reply({**packet, **change}))
+        for excluded, word in (({}, "no row"), ({"2026-12-21": "held"}, "excluded")):
+            _, err = self.one(reply(COVERAGE), reply(dict(packet, results=[], count=0, excluded=excluded)))
+            self.assertIn(word, err.lower())
+            self.assertIn("2026-12-21", err)
+        self.one(reply(COVERAGE), day="2026-12-24")
+        self.one(reply(COVERAGE), day="2026-12-17")
+
+    def test_point_opts_checked_before_the_first_request(self):
+        stock = ["--stock", "005930"]
+        date = ["--date", "2026-12-21"]
+        for args in [stock+date+date, stock+stock, stock+["--since", "2026-12-18"],
+                     stock+["--symbols", "000660"], stock+["--market"], ["--market"]+date,
+                     ["--since", "2026-12-18"]+date, stock+["--date", "2026-02-29"],
+                     ["--stock", "0120g0"], ["--stock", "660"], date]:
+            with self.subTest(args=args):
+                self.cli(args=args)
+
+    def test_row_budget_is_distinct_from_rate_and_never_retries(self):
+        for remaining in ("1", "0", "-1", "3 days", TEST_KEY, "8" * 40):
+            e = HTTPError(ROOT, 429, TEST_KEY, {"Retry-After": "1",
+                "X-KosMos-Daily-Rows-Remaining": remaining}, io.BytesIO(TEST_KEY.encode()))
+            _, err = self.market(reply(COVERAGE), e, args=("2026-12-21", "--symbols", "0120G0", "005930"), day="2026-12-21")
+            self.assertIn("429", err)
+            self.assertTrue(e.closed)
+            if remaining in ("1", "0"):
+                self.assertIn("midnight KST", err)
+                self.assertIn(remaining + " daily", err)
+                self.assertEqual("--stock 0120G0 --date 2026-12-21" in err, remaining == "1")
+            else:
+                self.assertNotIn("midnight", err)
+                self.assertNotIn("--stock", err)
+        _, err = self.cli(reply(COVERAGE), HTTPError(ROOT, 429, TEST_KEY,
+                          {"X-KosMos-Daily-Rows-Remaining": "2"}, None))
+        self.assertIn("2 daily", err)
+        self.assertIn("previous date", err.lower())
+        _, err = self.one(reply(COVERAGE), HTTPError(ROOT, 429, TEST_KEY,
+                          {"Retry-After": "18"}, None))
+        self.assertIn("18 seconds", err)
+        self.assertNotIn("midnight", err)
 
     def test_watchlist_one_session_request_separate_unavailable_and_zero_volume(self):
         codes = ("0120G0", "000001", "005930", "000660", "000002", "000003")

@@ -1,6 +1,10 @@
 from datetime import date
 from decimal import Decimal, InvalidOperation
 import re
+import sys
+
+if len(sys.argv) != 1:
+    raise SystemExit("Run latest_close.py without arguments. For a specific day, use new_closes.py --stock CODE --date YYYY-MM-DD.")
 import json
 import os
 from urllib.error import HTTPError
@@ -22,12 +26,26 @@ def get(path):
     request.add_unredirected_header("Authorization", "Bearer " + key)
     try:
         with urlopen(request, timeout=30) as response:
+            if response.status != 200:
+                raise SystemExit("Incomplete response. Check service status.")
             return json.load(response)
     except HTTPError as error:
+        if error.fp is not None:
+            error.close()
         hints = {401: "Check your app key.", 403: "Check API access in Keys.",
                  404: "Check the code and available coverage.",
                  422: "Check the date range.", 429: "Wait for the limit to reset."}
-        raise SystemExit(f"HTTP {error.code} " + hints.get(error.code, "Check service status."))
+        if error.code == 429 and error.headers:
+            rows = error.headers.get("X-KosMos-Daily-Rows-Remaining", "")
+            wait = error.headers.get("Retry-After", "")
+            if rows.isascii() and rows.isdecimal() and len(rows) <= 9:
+                hints[429] = f"Daily rows left: {int(rows)}. The allowance resets at midnight KST."
+                if int(rows):
+                    hints[429] += " A smaller request may fit."
+            elif wait.isascii() and wait.isdecimal() and len(wait) <= 9 and int(wait):
+                unit = "second" if int(wait) == 1 else "seconds"
+                hints[429] = f"Request limit reached. Try again in {int(wait)} {unit}."
+        raise SystemExit(f"HTTP {error.code} " + hints.get(error.code, "Check service status.")) from None
     except (OSError, ValueError):
         raise SystemExit("Could not read the API response. Check your connection and service status.")
 
@@ -52,7 +70,8 @@ if not isinstance(bars, dict):
 if bars.get("source_edition") != "recent" or bars.get("edition") != coverage["edition"]:
     raise SystemExit("Edition changed. Check coverage again.")
 rows = bars.get("results")
-if bars.get("count") != 1 or not isinstance(rows, list) or len(rows) != 1:
+if (type(bars.get("count")) is not int or bars["count"] != 1
+        or not isinstance(rows, list) or len(rows) != 1 or bars.get("excluded") != {}):
     raise SystemExit("No unique bar for this stock on the published date.")
 row = rows[0]
 if (not isinstance(row, dict) or row.get("symbol") != symbol or row.get("session_date") != day
@@ -64,6 +83,7 @@ try:
     close, volume = Decimal(row["close"]), Decimal(row["volume"])
 except (KeyError, TypeError, ValueError, InvalidOperation):
     raise SystemExit("Check the reported close and volume.") from None
-if not close.is_finite() or not volume.is_finite() or close <= 0 or volume < 0:
+if (not close.is_finite() or not volume.is_finite() or close <= 0 or volume < 0
+        or row.get("reported_zero_volume") is not (volume == 0)):
     raise SystemExit("Check the reported close and volume.")
 print("Published session · adjusted", symbol, day, close, "KRW", volume, "shares")
