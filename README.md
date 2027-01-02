@@ -14,7 +14,7 @@ Read a three-stock sample, look up a Korean issuer with MCP and compare financia
 
 [Open the Postman collection · Postman에서 삼성전자 조회하기](https://www.postman.com/kosmosdata-5261276/kosmos-korean-stocks/collection/eg8rnle/kosmos-korean-stocks) · [Set up an AI tool](https://kos-mos.kr/korean-stocks/mcp) · [AI 도구 연결 방법](https://kos-mos.kr/ko/korean-stocks/mcp)
 
-**[Check a list in Codex CLI or Claude Code · AI로 종목코드 대조](plugins/kosmos-korean-issuers/README.md)** · [VS Code / Cursor](#connect-an-editor)
+**[Check stock codes with GitHub Copilot CLI, Codex CLI, Claude Code or Gemini CLI · AI로 종목코드 대조](plugins/kosmos-korean-issuers/README.md)** · [VS Code / Cursor](#connect-an-editor)
 
 [Get only newer daily closes · 이전 조회일 이후의 종가 받기](#pick-up-after-a-break--마지막-조회일-이후의-일봉만-받기) · Stocks Basic
 
@@ -282,7 +282,7 @@ Add `https://kos-mos.kr/mcp/issuers` as a Streamable HTTP server. This directory
 
 ### Check stock codes in your editor
 
-**[Codex CLI and Claude Code setup · 설치와 첫 대조](plugins/kosmos-korean-issuers/README.md)**
+**[GitHub Copilot CLI, Codex CLI, Claude Code and Gemini CLI · 설치와 첫 대조](plugins/kosmos-korean-issuers/README.md)**
 
 > Check 005930.KS, 005930.KQ and 5930. Which rows have conflicting markets, repeated codes or missing digits?
 >

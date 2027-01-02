@@ -42,6 +42,36 @@ class PluginDistributionTests(unittest.TestCase):
         self.assertIn("codex plugin add " + target, (PLUGIN / "README.md").read_text(encoding="utf-8"))
         self.assertIn("(plugins/kosmos-korean-issuers/README.md)", (ROOT / "README.md").read_text(encoding="utf-8"))
 
+    def test_copilot_and_gemini_setup(self):
+        home = (ROOT / "README.md").read_text(encoding="utf-8")
+        guide = (PLUGIN / "README.md").read_text(encoding="utf-8")
+        route = "plugins/kosmos-korean-issuers/README.md"
+        self.assertTrue(any("GitHub Copilot CLI" in line and route in line
+                            for line in home.splitlines()))
+        market = load(ROOT / ".claude-plugin/marketplace.json")
+        spec = PLUGIN.name + "@" + market["name"]
+        source = "KosMosData/kosmos-korean-stocks-examples"
+        commands = [
+            "copilot plugin marketplace add " + source,
+            "copilot plugin install " + spec,
+            "copilot mcp get kosmos-issuers",
+            "copilot skill list",
+            "copilot plugin marketplace update " + market["name"],
+            "copilot plugin update " + spec,
+            "gemini extensions install https://github.com/" + source + ".git --ref main",
+            "gemini extensions list",
+            "gemini mcp list",
+        ]
+        for command in commands:
+            with self.subTest(command=command):
+                self.assertIn(command, guide.splitlines())
+        server = load(ROOT / "gemini-extension.json")["mcpServers"]["kosmos-issuers"]
+        self.assertEqual(server["url"], URL)
+        self.assertEqual(set(server["includeTools"]), {"get_korean_issuer", "search_korean_issuers"})
+        for prefix in ("", "/ko"):
+            self.assertIn("https://kos-mos.kr" + prefix +
+                          "/developers?utm_source=kosmos_github&utm_campaign=stock_starter#try-issuer", guide)
+
     def test_editor_links_match_manual_configuration_without_secrets(self):
         text = (ROOT / "README.md").read_text(encoding="utf-8")
         name = "kosmos-korean-stocks"
