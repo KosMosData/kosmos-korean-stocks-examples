@@ -20,9 +20,13 @@ Read a three-stock sample, look up a Korean issuer with MCP and compare financia
 
 ### [Compare reporting dates in Colab · 공시 기준일 비교하기](https://colab.research.google.com/github/KosMosData/kosmos-korean-stocks-examples/blob/main/quickstart.ipynb)
 
-Do two Korean companies report for the same date? Pick Samsung Electronics, SK hynix or Oricom and check it against another company using the public filing directory. The first three code cells show the stock codes, markets at filing, period ends and public sources without a KosMos account or key. Open **Daily closes** for your selection. If both dates match, **Compare both companies** takes the pair to the web app in the same order. Sign in and activate free personal Stocks Basic to run the web queries.
+Compare two companies you follow. Run the first three code cells and enter two stock codes in the third. Try Samyang Biopharm (`0120G0`) and NAVER (`035420`). Keep the leading zeros. Leave `peer_code` blank for a sample comparison. Check both markets at filing, reporting period ends and sources without a KosMos account or key.
 
-삼성전자·SK하이닉스·오리콤 중 한 곳을 골라 다른 한 곳과 공시 기준일을 비교하세요. KosMos 가입 없이 종목코드, 공시 기준 시장, 보고기간 말일과 출처를 확인할 수 있습니다. 첫 세 코드 셀을 실행하면 선택한 회사의 **일별 종가** 링크가 나옵니다. 두 회사의 보고기간 말일이 같으면 **두 회사 비교**에서 선택한 순서 그대로 이어서 볼 수 있습니다. 웹 조회는 로그인 후 개인용 무료 Stocks Basic을 활성화하면 됩니다.
+관심 기업 두 곳의 보고기간 말일을 비교해 보세요. 첫 세 코드 셀을 실행하고 세 번째 셀에 삼양바이오팜(`0120G0`)과 네이버(`035420`)처럼 종목코드 두 개를 입력하세요. `peer_code`를 비우면 예시 기업과 비교합니다. KosMos 가입이나 키 없이 공시 당시 시장, 보고기간 말일과 출처를 확인할 수 있습니다.
+
+**Daily closes** opens the first company’s price search. If the dates match, **Compare both companies** keeps your selection in order. Sign in and activate free personal Stocks Basic to run the web queries.
+
+**일별 종가**에서 첫 기업의 조회 가능 기간을 확인하세요. 두 회사의 보고기간 말일이 같으면 **두 회사 비교**에서 입력한 순서 그대로 이어서 볼 수 있습니다. 웹 조회는 로그인 후 개인용 무료 Stocks Basic을 활성화하면 됩니다.
 
 ### What’s the latest published close? · 마지막 발행일의 종가 조회
 
