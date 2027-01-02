@@ -1,0 +1,36 @@
+# 엑셀에서 한국 종목코드 확인하기
+
+[엑셀 양식 받기 · Download workbook (.xlsx)](https://raw.githubusercontent.com/KosMosData/kosmos-korean-stocks-examples/main/excel/korean-stock-codes.xlsx) · [한국어 웹 검사기](https://kos-mos.kr/ko/developers?utm_source=kosmos_github&utm_campaign=stock_starter#code-checker) · [Check codes online](https://kos-mos.kr/developers?utm_source=kosmos_github&utm_campaign=stock_starter#code-checker)
+
+`5930`과 `005930`을 따로 세면 같은 회사가 두 번 들어갈 수 있습니다. 양식에는 두 입력을 그대로 남기고, 결과가 겹치는 두 행에 각각 **2**를 표시합니다. 먼저 원본에서 같은 회사인지 확인하세요.
+
+| 원문 · Input | 결과 · Code | 횟수 · Count |
+|---|---|---:|
+| `5930` | `005930` 후보 · Candidate | 2 |
+| `005930` | `005930` | 2 |
+| `000660` | `000660` | 1 |
+| `0120G0` | `0120G0` | 1 |
+| `0127E0` | `0127E0` | 1 |
+| `005930.KQ` | 원문 확인 · Check input | — |
+
+1. **예제로 시작하세요.** 양식에서 한국어 링크를 열고 B12부터 B17까지 한 열만 웹 검사기에 붙여 넣으세요. 마지막 값 `005930.KQ`는 형식 오류를 보여 주는 예제입니다. 처음 다섯 행만 다시 검사하고 첫 행의 `005930`을 열어 삼성전자가 맞는지 확인하세요.
+2. **내 목록을 검사하세요.** 사본에서 B12부터 B17까지 예제 값만 지우세요. B12부터 숫자와 영문 대문자로 된 코드를 한 번에 100개까지, 한 셀에 한 줄씩 일반 텍스트로 붙여 넣으세요. C열은 여섯 자리 결과, D열은 형식 판정, E열은 해당 행을 포함해 같은 결과가 나온 횟수입니다.
+3. **원문을 대조하세요.** 제목과 빈 행을 빼고 **B열**을 웹 검사기에 붙여 넣으세요. C열을 복사하면 0을 채운 후보가 처음부터 여섯 자리였던 것처럼 보입니다. 웹은 공시 명부와 대조하고 첫 번째 이후에 다시 나온 행만 중복으로 셉니다.
+
+[엑셀의 자동 변환](https://support.microsoft.com/ko-kr/excel/data-import-and-analysis-options-in-excel)으로 `0127E0`이 `127`이 됐다면 원본 파일에서 해당 열을 텍스트로 다시 가져오세요. 앞에 0을 붙이면 `000127`이 되어 원문과 달라집니다.
+
+## Check Korean stock codes in Excel
+
+The first two rows show how one company can appear twice in your list. Both rows return `005930`, so each has a count of **2**. Check the suggested match before merging records.
+
+1. **Try the sample.** Open the English link in the workbook and paste B12 through B17 into the web checker. The last entry, `005930.KQ`, shows a format error. Check the first five rows again and open the first `005930` to verify the company name, Samsung Electronics.
+2. **Check your list.** Clear the six example values in a copy. Paste up to 100 codes as plain text starting in B12, one line per cell. Use digits and uppercase letters. Column C shows the six-character result. Column D flags inputs for review. Column E counts all rows with the same result, including the current row.
+3. **Verify the originals.** Paste **column B** into the web checker without a header or blank rows. Pasting C would hide which values needed leading zeros. The checker compares codes with the filing directory and counts repeats after the first occurrence.
+
+If [Excel converted](https://support.microsoft.com/en-us/excel/data-import-and-analysis-options-in-excel) `0127E0` to `127`, import the original column again as text. Adding zeros gives `000127`, a different code.
+
+---
+
+양식은 매크로 없이 형식만 검사합니다. 웹에서 기업이나 비교 화면을 열면 선택한 종목코드가 주소에 포함됩니다.
+
+The workbook checks format offline without macros. Opening a company or comparison on the website puts the selected codes in the URL.
