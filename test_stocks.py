@@ -239,5 +239,86 @@ class CompareTests(unittest.TestCase):
             self.assertEqual(len(self.invoke(codes, {**self.packet(codes), **change}, False)[1]), 1)
 
 
+class FilingsTest(unittest.TestCase):
+    def invoke(self, args, data, status=200, error=None):
+        out = io.StringIO()
+        with patch.object(OpenerDirector, "open", return_value=reply(data, status)) as http, \
+                patch.dict(os.environ, KOSMOS_API_KEY="offline"), \
+                patch.object(sys, "argv", ["stocks.py", "filings", *args]), \
+                redirect_stdout(out), redirect_stderr(io.StringIO()):
+            if error:
+                with self.assertRaises(error):
+                    stocks.main()
+                self.assertEqual(out.getvalue(), "")
+            else:
+                stocks.main()
+        if error is SystemExit:
+            http.assert_not_called()
+            return
+        http.assert_called_once()
+        req = http.call_args.args[0]
+        self.assertEqual(req.get_header("Authorization"), "Bearer offline")
+        self.assertTrue(req.full_url.startswith("https://kos-mos.kr/api/v1/filings/index?"))
+        return out.getvalue(), req.full_url.split("?")[1]
+
+    def page(self, *rows, pending=0):
+        return dict(publication_day="2026-12-02", pending_ticker_companies=pending,
+                    refresh_state="ticker_lookup_pending" if pending else "published",
+                    results=rows, count=len(rows), total=len(rows), next_cursor=None)
+
+    def row(self, code=None, source="pending_profile"):
+        return dict(ticker=code, ticker_source=source, issuer_name="가상상장사",
+                    report_name="공시", receipt_number="20261202000001",
+                    filing_url="https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261202000001")
+
+    def test_pending_then_verified(self):
+        args = ["009220"]
+        for state in ("ticker_lookup_pending", "last_verified"):
+            page = dict(self.page(pending=1), refresh_state=state)
+            output, query = self.invoke(args, page)
+            self.assertEqual(query, "ticker=009220")
+            self.assertIn("No confirmed ticker matches", output)
+            self.assertIn("--name", output)
+            self.assertNotIn("No matches on this publication day.", output)
+            if state == "last_verified":
+                self.assertIn("Last verified edition", output)
+        found, _ = self.invoke(args, self.page(self.row("009220", "dart_company_profile")))
+        self.assertIn("009220 20261202000001", found)
+        self.assertNotIn("--name", found)
+        self.assertIn("No matches on this publication day.", self.invoke(args, self.page())[0])
+
+    def test_name_is_separate_and_not_proof_of_a_code(self):
+        from urllib.parse import parse_qs
+        args = ["--name", "가상 & 기업"]
+        text, query = self.invoke(args, self.page(self.row(), pending=1))
+        self.assertEqual(parse_qs(query), {"q": ["가상 & 기업"]})
+        self.assertIn("report titles", text)
+        self.assertIn("가상상장사 code pending", text)
+        blank, _ = self.invoke(args, self.page(self.row(None, "dart_company_profile")))
+        self.assertIn("no code listed", blank)
+        self.assertNotIn("pending", blank)
+
+    def test_keep_verified_rows_and_explain_pagination(self):
+        row = self.row("005930", "quarterly_name_and_market")
+        data = dict(self.page(row, pending=2), total=2, next_cursor="next")
+        output, query = self.invoke([], data)
+        self.assertEqual(query, "ticker=005930")
+        self.assertIn("005930 20261202000001", output)
+        self.assertIn("across both markets", output)
+        self.assertIn("first page", output)
+
+    def test_no_partial_answer_or_unintended_lookup(self):
+        for args in (["005930", "--name", "삼성"], ["--name", ""], ["--name", "km_example"],
+                     ["--name", "a@b"], ["--name", "가"*101], ["5930"]):
+            self.invoke(args, {}, error=SystemExit)
+        row = self.row("005930", "dart_company_profile")
+        for change in (dict(ticker="000660"), dict(filing_url="https://example.org/"),
+                       dict(report_name="broken\nline")):
+            self.invoke([], self.page(row, dict(row, **change)), error=ValueError)
+        self.invoke([], self.page(), 206, ValueError)
+        self.invoke([], dict(self.page(), total=2), error=ValueError)
+        self.invoke([], dict(self.page(), pending_ticker_companies=-1), error=ValueError)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -7,6 +7,7 @@ import sys
 import unicodedata
 from datetime import date
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 ORIGIN = "https://kos-mos.kr"
@@ -38,8 +39,8 @@ def request(path, *, private=False, rpc=None):
             return None
         if rpc and reply.status != 200:
             raise ValueError("Expected MCP response")
-        if private and path.startswith(("/api/v1/reference/tickers/", "/api/v1/research/fundamentals?")) and reply.status != 200:
-            raise ValueError("Expected a complete company response")
+        if private and path.startswith("/api/v1/") and reply.status != 200:
+            raise ValueError("Expected a complete response")
         return json.load(reply)
 
 
@@ -117,15 +118,60 @@ def compare(codes):
     print("\n".join(lines))
 
 
-def filings(code):
-    page = request("/api/v1/filings/index?ticker=" + code, private=True)
-    print("Publication day", page["publication_day"], page["refresh_state"])
-    for row in page["results"]:
-        if row["ticker"] != code:
-            raise ValueError("Unexpected ticker")
-        print(code, row["receipt_number"], row["report_name"], row["filing_url"])
-    if not page["results"]:
+def filings(code, name=None):
+    """Read one page. A name search never establishes a ticker match."""
+    query = {"q": name} if name else {"ticker": code}
+    page = request("/api/v1/filings/index?" + urlencode(query), private=True)
+    if not isinstance(page, dict):
+        raise ValueError("Unexpected filing response")
+    day, state = page["publication_day"], page["refresh_state"]
+    pending, rows = page["pending_ticker_companies"], page["results"]
+    if (date.fromisoformat(day).isoformat() != day
+            or state not in ("published", "ticker_lookup_pending", "last_verified", "refreshing")
+            or type(pending) is not int or pending < 0
+            or (state == "ticker_lookup_pending" and not pending)
+            or not isinstance(rows, list) or type(page["count"]) is not int or page["count"] != len(rows)
+            or type(page["total"]) is not int or page["total"] < len(rows)
+            or bool(page.get("next_cursor")) != (page["total"] > len(rows))
+            or (not rows and page["total"])):
+        raise ValueError("Incomplete filing page")
+
+    lines = []
+    for row in rows:
+        ticker, receipt = row["ticker"], row["receipt_number"]
+        waiting = row["ticker_source"] == "pending_profile"
+        if ((not name and ticker != code) or (waiting and (not pending or ticker is not None))
+                or (ticker is not None and not re.fullmatch("[A-Z0-9]{6}", ticker))
+                or not re.fullmatch("[0-9]{14}", receipt)
+                or row["filing_url"] != "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=" + receipt):
+            raise ValueError("Unexpected filing")
+        fields = [receipt, row["report_name"], row["filing_url"]]
+        if name:
+            label = "code pending" if waiting else "no code listed"
+            fields = [row["issuer_name"], ticker or label] + fields
+        else:
+            fields.insert(0, code)
+        if not all(isinstance(v, str) and v.strip() and v.isprintable() for v in fields):
+            raise ValueError("Unexpected filing text")
+        lines.append(" ".join(fields))
+
+    print("Publication day", day, state)
+    if state == "last_verified":
+        print("Last verified edition. A newer publication may be missing. 마지막 확인본입니다.")
+    if name:
+        print("Search includes report titles. Check each issuer and the original filing. 회사명과 공시 원문을 확인하세요.")
+    if pending:
+        print(f"Ticker checks pending across both markets ({pending}). 종목코드 대조 중")
+    if lines:
+        for line in lines:
+            print(line)
+    elif pending and not name:
+        print("No confirmed ticker matches. 공시가 없다고 단정할 수 없습니다.")
+    else:
         print("No matches on this publication day.")
+    if pending and not name:
+        print("Search by Korean company name · 회사명으로 재검색")
+        print('python3 -I stocks.py filings --name "회사명"')
     if page.get("next_cursor"):
         print("More results available. This example shows the first page.")
 
@@ -223,20 +269,25 @@ def issuer(code=None, *, query=None, market=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     tasks = parser.add_subparsers(dest="task", required=True)
-    for task in ("sample", "compare", "issuer", "filings", "snapshot"):
+    for task in ("sample", "compare", "issuer", "snapshot"):
         sub = tasks.add_parser(task)
         if task == "compare":
             sub.add_argument("codes", nargs="*", metavar="CODE", default=["005930", "000660"],
                              help="1 to 20 distinct six-character codes (default: 005930 000660)")
-        if task in ("issuer", "filings", "snapshot"):
+        if task in ("issuer", "snapshot"):
             sub.add_argument("code", nargs="?", default="005930")
+    reports = tasks.add_parser("filings", help="Read one publication day by code or company name")
+    selector = reports.add_mutually_exclusive_group()
+    selector.add_argument("code", nargs="?", help="Six-character stock code (default: 005930)")
+    selector.add_argument("--name", help="Public company name only. Report titles can also match.")
     detail = tasks.add_parser("profile", help="Look up one filing profile with your Stocks Basic app key")
     detail.add_argument("code", help="Six-character stock code from search or issuer")
     search = tasks.add_parser("search", help="Find a public company by name or stock code (no key)")
     search.add_argument("query", help="Public company name or code only. Do not enter credentials.")
     search.add_argument("--market", choices=("KOSPI", "KOSDAQ"), type=str.upper)
     args = parser.parse_args()
-    if hasattr(args, "code") and not re.fullmatch("[0-9A-Z]{6}", args.code):
+    code = getattr(args, "code", None)
+    if code is not None and not re.fullmatch("[0-9A-Z]{6}", code):
         parser.error("Use a six-character stock code, preserving leading zeros.")
     if args.task == "sample":
         sample()
@@ -258,7 +309,15 @@ def main():
             parser.error("Enter a public company name or a six-character code, e.g. 005930.")
         issuer(query=query, market=args.market)
     elif args.task == "filings":
-        filings(args.code)
+        if args.name is not None:
+            name = unicodedata.normalize("NFKC", args.name).strip()
+            if (not any(c.isalnum() for c in name) or len(name.encode("utf-16-le")) > 200
+                    or any(not c.isprintable() or c in "@/?#=<>" for c in name)
+                    or re.match(r"(?i)(bearer\s|sk-|km_|kosmos_)", name)):
+                parser.error("Use a public company name, e.g. 삼성전자.")
+            filings(None, name)
+        else:
+            filings(code or "005930")
     else:
         data = request("/market/kr/v1/snapshot/" + args.code + "?depth=10", private=True)
         print(json.dumps(data, ensure_ascii=False, indent=2))

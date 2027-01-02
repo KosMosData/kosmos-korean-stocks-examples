@@ -345,7 +345,11 @@ Get a [free personal Stocks Basic key](https://kos-mos.kr/signup?view=keys). Use
 )
 ```
 
-Keep the balance check next to each figure. [Follow a DART receipt](https://kos-mos.kr/tutorials?utm_source=kosmos_github&utm_campaign=filing_period#compare-filings) to check the report name and original filing. The filings command reads one published day and the first page. A company can have no filing that day.
+Keep the balance check next to each figure. [Follow a DART receipt](https://kos-mos.kr/tutorials?utm_source=kosmos_github&utm_campaign=filing_period#compare-filings) to check the report name and original filing. The command shows the first page for one publication day.
+
+**No confirmed ticker matches?** Some companies across KOSPI and KOSDAQ are still being matched to codes. To look up Samsung Electronics by name, replace the last command inside the Bash block with `python3 -I stocks.py filings --name "삼성전자"`. Check the issuer and the DART link for each result. A report title can match, too. If you see `last_verified`, check the publication date before using the results.
+
+**종목코드 대조 중이라면** 공시가 있어도 코드로 찾지 못할 수 있습니다. 위 Bash 예제의 마지막 명령을 `python3 -I stocks.py filings --name "삼성전자"`로 바꿔 보세요. 보고서 제목에도 검색어가 들어갈 수 있으니 회사명과 DART 원문을 확인하세요. `last_verified`는 마지막으로 확인한 자료입니다. 발행일을 확인하세요.
 
 ## Optional real-time data
 
