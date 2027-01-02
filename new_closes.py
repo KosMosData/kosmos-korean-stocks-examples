@@ -5,6 +5,7 @@ from decimal import Decimal
 from http.client import HTTPException
 import json
 import os
+from pathlib import Path
 import re
 import sys
 from urllib.error import HTTPError
@@ -218,9 +219,55 @@ def http_failure(error, smaller_request=None):
     raise SystemExit(f"HTTP {error.code}. " + hints.get(error.code, "Check service status."))
 
 
+# The Excel template accepts 100 rows of six ASCII characters, plus CRLF and a UTF-8 BOM.
+LIST_SIZE = 100
+LIST_BYTES = LIST_SIZE * (6 + 2) + 3
+
+
+def read_symbols(filename):
+    try:
+        if filename == "-":
+            if sys.stdin.isatty():
+                raise SystemExit("Pipe a text column to stdin, or give --symbols-file a UTF-8 text file.")
+            data = sys.stdin.buffer.read(LIST_BYTES + 1)
+        else:
+            source = Path(filename)
+            if not source.is_file():
+                raise SystemExit("Choose a UTF-8 text file containing one stock code per line.")
+            with source.open("rb") as stream:
+                data = stream.read(LIST_BYTES + 1)
+    except OSError:
+        raise SystemExit("Cannot read the list. Check the file and its permissions.") from None
+    hint = f"Use 1 to {LIST_SIZE} codes in a UTF-8 text file, one per line. Do not pass the workbook."
+    if not data or len(data) > LIST_BYTES or data.startswith(b"PK\x03\x04"):
+        raise SystemExit(hint)
+    try:
+        text = data.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
+    except UnicodeDecodeError:
+        raise SystemExit(hint) from None
+    rows = text.removesuffix("\n").split("\n")
+    if len(rows) > LIST_SIZE:
+        raise SystemExit(hint)
+
+    # Never guess dropped zeros, interpret formulas, echo invalid content or silently deduplicate.
+    seen = {}
+    problems = []
+    for line, code in enumerate(rows, 1):
+        if not valid_code(code) or not re.search("[0-9]", code):
+            problems.append(f"line {line}: check the original six-character code")
+        elif code in seen:
+            problems.append(f"line {line}: repeats line {seen[code]}")
+        else:
+            seen[code] = line
+    if problems:
+        raise SystemExit("No request sent. Remove headers and blank rows. Check the source column.\n"
+                         + "\n".join(problems))
+    return rows
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    mode = parser.add_mutually_exclusive_group(required=True)
+    mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--since", action="append", metavar="YYYY-MM-DD",
                       help="Last date already checked for KOSMOS_SYMBOL, excluded (Seoul time)")
     mode.add_argument("--market", nargs="?", const=True, action="append", metavar="YYYY-MM-DD",
@@ -229,10 +276,25 @@ def main():
                       help="One stock for one day. Returns at most one row. Ignores KOSMOS_SYMBOL.")
     parser.add_argument("--date", action="append", metavar="YYYY-MM-DD",
                         help="Day for --stock (Seoul time). Defaults to the latest published date.")
-    parser.add_argument("--symbols", nargs="+", action="append", metavar="CODE",
+    inputs = parser.add_mutually_exclusive_group()
+    inputs.add_argument("--symbols", nargs="+", action="append", metavar="CODE",
                         help="Also check these codes locally within the --market response.")
+    inputs.add_argument("--symbols-file", action="append", metavar="FILE",
+                        help="Check a text column locally (- for stdin). Add --market to request the whole session.")
     args = parser.parse_args()
-    if len(args.since or args.market or args.stock) != 1:
+    if args.symbols_file:
+        if len(args.symbols_file) != 1 or args.since or args.stock or args.date:
+            parser.error("Use --symbols-file once, alone or with --market [YYYY-MM-DD].")
+        if not args.market:
+            codes = read_symbols(args.symbols_file[0])
+            if len(codes) == 1:
+                print("One code. Format checked offline. Request at most one row with:")
+                print(f"python3 -I new_closes.py --stock {codes[0]}")
+            else:
+                print(f"{len(codes)} codes. Format checked offline. No request sent.")
+                print("Add --market to download one full session. All codes stay local, but all returned rows count.")
+            return
+    if len(args.since or args.market or args.stock or []) != 1:
         parser.error("Specify one mode once.")
     if args.date and (not args.stock or len(args.date) != 1):
         parser.error("Use --date once with --stock.")
@@ -253,6 +315,8 @@ def main():
         if args.symbols and len(args.symbols) != 1:
             parser.error("Specify --symbols once.")
         codes = args.symbols[0] if args.symbols else []
+        if args.symbols_file:
+            codes = read_symbols(args.symbols_file[0])
         if not all(map(valid_code, codes)) or len(set(codes)) != len(codes):
             parser.error("Use distinct six-character codes, e.g. 005930 000660.")
         lines = market_day(day, codes)

@@ -26,6 +26,8 @@ Read a three-stock sample, look up a Korean issuer with MCP and compare financia
 
 **[엑셀 종목코드 양식 받기 · Download the Excel template (.xlsx)](https://raw.githubusercontent.com/KosMosData/kosmos-korean-stocks-examples/main/excel/korean-stock-codes.xlsx)** · [사용법과 예제 · Instructions](excel/)
 
+[엑셀 관심 종목을 Python에서 바로 확인하기 · Check an Excel watchlist in Python](https://github.com/KosMosData/kosmos-korean-stocks-examples/tree/main/excel#from-excel-to-python)
+
 [Check a column of Korean stock codes](https://kos-mos.kr/developers?utm_source=kosmos_github&utm_campaign=stock_starter#code-checker) in your browser. Paste one column without a header. Open a suggested match to check the company, then copy the column into cells formatted as text. This also protects codes like `0127E0` that spreadsheets can read as numbers.
 
 [한국 종목코드 한 열 검사하기](https://kos-mos.kr/ko/developers?utm_source=kosmos_github&utm_campaign=stock_starter#code-checker)에서 제목을 빼고 한 열을 붙여 넣으세요. 복원 후보를 눌러 기업명을 확인하고, 붙여 넣을 열을 먼저 텍스트로 설정하세요. `0127E0` 같은 코드가 숫자로 바뀌는 것도 막을 수 있습니다.
@@ -64,9 +66,9 @@ Compare two companies you follow. Run the first three code cells and enter two s
 
 **회사 이름만 아시나요?** 세 번째 코드 셀에서 `search_names`를 체크하세요. `code`와 `peer_code`에 `SK`와 `SK하이닉스`처럼 공개된 기업명만 넣고 실행하세요. 결과를 보고 이름을 종목코드로 바꾼 뒤 `search_names`를 해제하고 같은 셀을 다시 실행하세요.
 
-**Daily closes** opens the first company’s price search. If the dates match, **Compare both companies** keeps your selection in order. Sign in and activate free personal Stocks Basic to run the web queries.
+Open **Daily closes** for either verified company. If the dates match, **Compare both companies** keeps your selection in order. Sign in and activate free personal Stocks Basic to run the web queries.
 
-**일별 종가**에서 첫 기업의 조회 가능 기간을 확인하세요. 두 회사의 보고기간 말일이 같으면 **두 회사 비교**에서 입력한 순서 그대로 이어서 볼 수 있습니다. 웹 조회는 로그인 후 개인용 무료 Stocks Basic을 활성화하면 됩니다.
+확인된 기업마다 **일별 종가**에서 조회 가능 기간을 확인하세요. 두 회사의 보고기간 말일이 같으면 **두 회사 비교**에서 입력한 순서 그대로 이어서 볼 수 있습니다. 웹 조회는 로그인 후 개인용 무료 Stocks Basic을 활성화하면 됩니다.
 
 ### What’s the latest published close? · 마지막 발행일의 종가 조회
 
@@ -96,13 +98,15 @@ This checks Samsung Electronics on the date you choose. For the latest published
 
 **Whole market, selected results · 시장 전체에서 관심 종목 찾기**
 
+[Use a column from Excel · 엑셀에서 목록 가져오기](https://github.com/KosMosData/kosmos-korean-stocks-examples/tree/main/excel#from-excel-to-python)
+
 ```sh
 python3 -I new_closes.py --market --symbols 005930 000660 0120G0
 ```
 
-Both commands use two requests when the date is in range. `--market` downloads the entire session. `--symbols` filters the output on your computer. All returned rows count, even if you display one stock. The latest published session can lag the market.
+Both commands use two requests when the date is in range. `--market` downloads the entire session. `--symbols` or `--symbols-file` filters the output on your computer. All returned rows count, even if you display one stock. The latest published session can lag the market.
 
-두 명령 모두 제공 범위 안의 날짜를 조회할 때 총 2회 요청합니다. `--market`은 그날의 시장 전체 자료를 받습니다. `--symbols`는 내 컴퓨터에서 표시할 종목을 고르므로 한 종목만 표시해도 받은 행 전체가 차감됩니다. 발행 시점에 따라 최근 거래일이 아직 수록되지 않았을 수 있습니다.
+두 명령 모두 제공 범위 안의 날짜를 조회할 때 총 2회 요청합니다. `--market`은 그날의 시장 전체 자료를 받습니다. `--symbols` 또는 `--symbols-file`은 내 컴퓨터에서 표시할 종목을 고르므로 한 종목만 표시해도 받은 행 전체가 차감됩니다. 발행 시점에 따라 최근 거래일이 아직 수록되지 않았을 수 있습니다.
 
 | Stocks Basic | What to do after HTTP 429 · 한도 초과 시 |
 | --- | --- |

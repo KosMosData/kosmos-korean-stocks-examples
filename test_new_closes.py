@@ -4,6 +4,7 @@ import json
 import os
 import runpy
 import sys
+import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from http.client import IncompleteRead
@@ -167,6 +168,82 @@ class NewClosesTest(unittest.TestCase):
                           {"Retry-After": "18"}, None))
         self.assertIn("18 seconds", err)
         self.assertNotIn("midnight", err)
+
+    def test_offline_list_previews_single_stock_or_whole_market_without_key(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "관심 종목.txt")
+            opts = ["--symbols-file", str(path)]
+            path.write_bytes(b"\xef\xbb\xbf0120G0\r\n")
+            out, err = self.cli(args=opts, ok=True, key="")
+            self.assertIn("python3 -I new_closes.py --stock 0120G0", out)
+            self.assertNotIn("--market", out)
+            self.assertFalse(err)
+            path.write_bytes(b"005930\r\n000660\r\n0120G0")
+            out, _ = self.cli(args=opts, ok=True, key="")
+            self.assertIn("3 codes", out)
+            self.assertIn("all returned rows", out)
+            self.assertNotIn(folder, out)
+
+    def test_list_flags_prior_conversion_and_duplicate_line_numbers_before_requests(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "watchlist.txt")
+            opts = ["--symbols-file", str(path)]
+            path.write_bytes(b"5930\n005930\n000660\n0120G0\n0127E0\n005930.KQ\n005930\n")
+            for flags in [opts, ["--market", *opts]]:
+                _, error = self.cli(args=flags)
+                self.assertIn("line 1", error)
+                self.assertIn("line 6", error)
+                self.assertIn("line 7", error)
+                self.assertIn("line 2", error)
+                self.assertNotIn("005930.KQ", error)
+            path.write_bytes(b"005930\n000660\n0120G0\n0127E0\n")
+            out, _ = self.market(reply(COVERAGE), reply(self.session()), args=opts, ok=True)
+            self.assertEqual([row.split()[0] for row in out.splitlines()[2:]],
+                             ["005930", "000660", "0120G0", "0127E0"])
+            self.assertTrue(out.endswith("0127E0 no row\n"))
+
+    def test_file_filters_the_same_session_locally_in_input_order(self):
+        day = "2026-12-21"
+        codes = ["0120G0", "000001", "005930", "000660", "000002", "000003"]
+        def run(*args):
+            return self.market(reply(COVERAGE), reply(self.session(day)), args=(day, *args), day=day, ok=True)
+        expected = run("--symbols", *codes)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "list.txt")
+            data = ("\r\n".join(codes) + "\r\n").encode("utf-8-sig")
+            path.write_bytes(data)
+            self.assertEqual(expected, run("--symbols-file", str(path)))
+            self.assertEqual(path.read_bytes(), data)
+            with patch.object(sys, "stdin", io.TextIOWrapper(io.BytesIO(data))):
+                self.assertEqual(expected, run("--symbols-file", "-"))
+
+    def test_bad_file_or_conflicting_options_never_fall_back_to_market(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "list.txt")
+            opts = ["--symbols-file", str(path)]
+            self.market(args=opts)
+            self.market(args=("--symbols-file", folder))
+            for value in [b"", b"\n", b"\xff\xfe", b"=1+2", b"000660,005930", b"123456\t000660",
+                          b"000660\n\n005930", b"SYMBOL\n000660", b"0120g0", b" 005930", b"0"*4096]:
+                path.write_bytes(value)
+                self.market(args=opts)
+            path.write_bytes(b"005930\n000660")
+            for flags in [opts+opts, ["--market", *opts, *opts], ["--stock", "005930", *opts],
+                          ["--market", *opts, "--symbols", "000660"], ["--since", "2026-12-18", *opts],
+                          ["--date", "2026-12-23", *opts], []]:
+                self.cli(args=flags)
+
+    def test_file_matches_the_workbook_boundary(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "list.txt")
+            codes = [f"{n:06d}" for n in range(1, 101)]
+            path.write_bytes(("\r\n".join(codes)+"\r\n").encode("utf-8-sig"))
+            opts = ["--symbols-file", str(path)]
+            out, _ = self.cli(args=opts, ok=True, key="")
+            self.assertIn("100 codes", out)
+            path.write_bytes(("\n".join(codes+["000101"])).encode())
+            _, err = self.market(args=opts)
+            self.assertIn("100", err)
 
     def test_watchlist_one_session_request_separate_unavailable_and_zero_volume(self):
         codes = ("0120G0", "000001", "005930", "000660", "000002", "000003")
