@@ -14,6 +14,8 @@ Read a three-stock sample, look up a Korean issuer with MCP and compare financia
 
 [Open the Postman collection · Postman에서 삼성전자 조회하기](https://www.postman.com/kosmosdata-5261276/kosmos-korean-stocks/collection/eg8rnle/kosmos-korean-stocks) · [Set up an AI tool](https://kos-mos.kr/korean-stocks/mcp) · [AI 도구 연결 방법](https://kos-mos.kr/ko/korean-stocks/mcp)
 
+[Get only newer daily closes · 이전 조회일 이후의 종가 받기](#pick-up-after-a-break--마지막-조회일-이후의-일봉만-받기) · Stocks Basic
+
 [Compare up to 20 companies in Python · 관심 기업 20곳까지 재무 비교하기](#compare-a-watchlist) · Stocks Basic
 
 ### Did Excel turn `000660` into `660`? · 엑셀에서 종목코드 앞의 0이 사라졌나요?
@@ -45,6 +47,24 @@ Compare two companies you follow. Run the first three code cells and enter two s
 1. Enable personal Stocks Basic and set `KOSMOS_API_KEY` privately. Leave `KOSMOS_ORIGIN` unset. 개인용 Stocks Basic을 활성화하고 앱 키는 환경 변수로만 설정하세요. 서버 주소는 기본값을 사용합니다.
 2. Save [latest_close.py](latest_close.py) and run `python3 -I latest_close.py`. 파일을 저장한 폴더에서 실행하세요. 별도 패키지가 필요 없습니다.
 3. For SK hynix, set `KOSMOS_SYMBOL` to `000660` and run again. SK하이닉스는 `000660`으로 다시 실행하세요. 종목코드는 영문자와 앞자리 0을 그대로 유지합니다.
+
+### Pick up after a break · 마지막 조회일 이후의 일봉만 받기
+
+Suppose you checked Samsung Electronics through Friday, December 18. Save [new_closes.py](new_closes.py), keep the same stock code and key, and replace the example date with the **last date you checked** for that stock. Use Python 3.9 or later.
+
+금요일까지 삼성전자를 확인했다면 주말을 건너뛰어 월요일 날짜를 계산할 필요가 없습니다. [new_closes.py](new_closes.py)를 저장하고 종목코드와 키는 그대로 두세요. 아래 날짜를 **이 종목에서 마지막으로 확인한 거래일**로 바꾸세요.
+
+```sh
+python3 -I new_closes.py --since 2026-12-18
+```
+
+The script checks the latest published session first. If nothing newer is available, it stops after one request. Otherwise it makes one more request for the adjusted closes in KRW and volumes in shares after your date, in Seoul time. It prints observations in date order and does not fill gaps. A reported zero volume stays zero.
+
+새로 발행된 거래일이 없으면 제공 범위 확인 1회로 끝납니다. 새 거래일이 있으면 한 번 더 요청해 입력일 다음 날부터 발행된 조정 종가(원)와 거래량(주)을 날짜순으로 출력합니다. 자료가 없는 날짜는 채우지 않으며 거래량 0은 그대로 표시합니다.
+
+For the next run, use the last date you verified in the output. Keep your previous date if you receive no rows or an error. To check earlier price revisions, request those dates separately. The script saves nothing and does not retry.
+
+다음 조회에는 출력된 행 중 마지막으로 확인한 날짜를 쓰세요. 결과가 없거나 오류가 나면 기존 날짜를 유지하세요. 과거 조정주가가 정정됐는지 보려면 해당 기간을 따로 조회하세요. 파일 저장이나 자동 재시도는 없습니다.
 
 ## Run the Python examples · Python 실습
 
