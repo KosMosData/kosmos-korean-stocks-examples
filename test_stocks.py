@@ -139,6 +139,7 @@ class FirstRunTest(unittest.TestCase):
             self.assertEqual(output.getvalue(), "")
             msg = str(stop.exception.code)
             self.assertIn("KOSMOS_API_KEY", msg)
+            self.assertEqual("#compare-companies-and-read-dart-filings" in msg, args[0] != "snapshot")
             self.assertNotIn("ExampleCo", msg)
             self.assertNotIn("0120G0", msg)
             self.assertNotIn("000660", msg)
@@ -221,6 +222,7 @@ class CompareTests(unittest.TestCase):
                     stocks.main()
                 self.assertEqual(out.getvalue(), "")
         self.assertNotIn("test-value", out.getvalue() + err.getvalue())
+        self.notices = err.getvalue()
         return out.getvalue(), [call.args[0].full_url for call in http.call_args_list]
 
     def packet(self, codes):
@@ -228,6 +230,47 @@ class CompareTests(unittest.TestCase):
                      currency="KRW", total_assets="1234", balance_check="matched")
                 for c in reversed(codes)]
         return dict(results=rows, count=len(rows), total=len(rows), outside_directory=[], next_cursor=None)
+
+    def test_compare_separates_exchange_directory_from_balance_checks(self):
+        codes = ["0120G0", "000660", "005930", "99999Z", "99998Z"]
+        payload = self.packet(codes[:3])
+        payload["outside_directory"] = codes[3:]
+        expected, _ = self.invoke(codes, payload)
+        items = [dict(code=c, status=t) for c, t in zip(codes, [
+            "matched", "different", "filing_only", "listing_only", "unknown"])]
+        payload["directory_check"] = dict(checked_on="2026-12-17", companies=items)
+        table, calls = self.invoke(codes, payload)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(table, expected)
+        self.assertEqual(table.count(" | matched"), 3)
+        self.assertNotIn("0120G0", self.notices)
+        for code, check in zip(codes[1:], items[1:]):
+            self.assertIn(code + " " + check["status"], self.notices)
+        self.assertIn("2026-12-17", self.notices)
+        self.assertIn("name or market", self.notices)
+        self.assertIn("회사명", self.notices)
+        items[1]["status"] = "matched"
+        self.invoke(codes, payload)
+        self.assertNotIn("000660", self.notices)
+
+    def test_unavailable_or_broken_directory_never_implies_a_match(self):
+        codes = ["0120G0", "000660"]
+        packet = self.packet(codes)
+        expected, _ = self.invoke(codes, packet)
+        companies = [dict(code=c, status="matched") for c in codes]
+        for check in [
+            dict(checked_on=None, companies=[dict(code=c, status="unverified") for c in codes]),
+            dict(checked_on="2026-12-17", companies=companies[:1] * 2),
+            dict(checked_on="invalid", companies=companies),
+            dict(checked_on="2026-12-17", companies=[companies[0], dict(code=codes[1], status="unexpected")]),
+        ]:
+            actual, calls = self.invoke(codes, dict(packet, directory_check=check))
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(actual, expected)
+            self.assertIn("unverified", self.notices)
+            self.assertNotIn("unexpected", self.notices)
+        self.invoke(codes, dict(packet, directory_check=dict(checked_on="2026-12-17", companies=companies)))
+        self.assertEqual(self.notices, "")
 
     def test_default_and_watchlist(self):
         codes = ["0120G0", "000660"] + [f"{i:06d}" for i in range(18)]
@@ -267,6 +310,23 @@ class CompareTests(unittest.TestCase):
                        {"results": self.packet(["0120G0", "0120G0"])["results"]},
                        {"results": self.packet(["0120G0", "005930"])["results"]}):
             self.assertEqual(len(self.invoke(codes, {**self.packet(codes), **change}, False)[1]), 1)
+
+
+    def test_incomplete_response_stops_without_printing_partial_or_sensitive_text(self):
+        import runpy
+        from http.client import IncompleteRead
+
+        out, err = io.StringIO(), io.StringIO()
+        with patch.dict(os.environ, {"KOSMOS_API_KEY": "test-value"}, clear=True), \
+                patch.object(sys, "argv", ["stocks.py", "compare"]), \
+                patch.object(OpenerDirector, "open", side_effect=IncompleteRead(b"private")) as http, \
+                redirect_stdout(out), redirect_stderr(err), self.assertRaises(SystemExit) as caught:
+            runpy.run_path(stocks.__file__, run_name="__main__")
+        http.assert_called_once()
+        self.assertEqual(out.getvalue() + err.getvalue(), "")
+        self.assertIn("incomplete", str(caught.exception.code).lower())
+        for token in ("test-value", "private"):
+            self.assertNotIn(token, str(caught.exception.code))
 
 
 class FilingsTest(unittest.TestCase):

@@ -6,6 +6,7 @@ import re
 import sys
 import unicodedata
 from datetime import date
+from http.client import IncompleteRead
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -32,12 +33,16 @@ def key_help(path):
     else:
         trial = "Look up a company without a key · 키 없이 기업 조회"
         guide = "/developers?utm_source=kosmos_github&utm_campaign=stock_starter#try-issuer"
+    terminal = "" if path.startswith("/market/") else (
+        "zsh / Bash · 키 입력 예제  https://github.com/KosMosData/"
+        "kosmos-korean-stocks-examples#compare-companies-and-read-dart-filings\n"
+    )
     return (
         "Set KOSMOS_API_KEY privately in your environment. 앱 키를 로컬 환경 변수로 설정하세요.\n"
         f"{access}\n"
         f"Keys   {ORIGIN}/signup?view=keys\n"
         f"키 설정  {ORIGIN}/ko/signup?view=keys\n"
-        f"{trial}\n"
+        f"{terminal}{trial}\n"
         f"EN  {ORIGIN}{guide}\n"
         f"KO  {ORIGIN}/ko{guide}"
     )
@@ -101,6 +106,38 @@ def profile(code):
     print("FSS OpenDART", data["source_url"])
 
 
+def directory_notices(check, codes, outside):
+    # Preserve the table on stdout. Only display locally defined text and validated codes.
+    unavailable = ["Exchange list unverified. 거래소 목록과 대조하지 못했습니다."]
+    notices = {
+        "different": "Check the name or market before comparing. 회사명 또는 시장이 다릅니다.",
+        "listing_only": "Only in the exchange list. 거래소 목록에만 있습니다.",
+        "filing_only": "Only in the filing archive. 공시 자료에만 있습니다.",
+        "unknown": "Absent from both lists. 두 목록에 모두 없습니다.",
+    }
+    if not isinstance(check, dict):
+        return unavailable
+    day, items = check.get("checked_on"), check.get("companies")
+    if not isinstance(day, str) or not isinstance(items, list) or len(items) != len(codes):
+        return unavailable
+    try:
+        if date.fromisoformat(day).isoformat() != day:
+            return unavailable
+    except ValueError:
+        return unavailable
+    lines = []
+    for code, item in zip(codes, items):
+        if not isinstance(item, dict) or item.get("code") != code:
+            return unavailable
+        status = item.get("status")
+        allowed = ("listing_only", "unknown") if code in outside else ("matched", "different", "filing_only")
+        if status not in allowed:
+            return unavailable
+        if status != "matched":
+            lines.append(f"{code} {status} · {notices[status]}")
+    return [f"Exchange list · 거래소 목록 {day}", *lines] if lines else []
+
+
 def compare(codes):
     path = "/api/v1/research/fundamentals?symbols=" + ",".join(codes)
     # The default page contains only ten companies. Do not spend a second request.
@@ -139,6 +176,9 @@ def compare(codes):
             raise ValueError("Unexpected financial statement.")
         lines.append(" | ".join([code, row["name"], row["period_end"], row["basis"], row["currency"],
                                  "N/A" if amount is None else amount, row["balance_check"]]))
+    if "directory_check" in data:
+        for line in directory_notices(data["directory_check"], codes, outside):
+            print(line, file=sys.stderr)
     print("\n".join(lines))
 
 
@@ -357,6 +397,8 @@ if __name__ == "__main__":
         if error.code == 429 and re.fullmatch("[0-9]{1,9}", retry):
             hints[429] = f"Try again in {retry} seconds."
         sys.exit(f"HTTP {error.code}. " + hints.get(error.code, "Check service status."))
+    except IncompleteRead:
+        sys.exit("Incomplete response. Check service status. 응답을 끝까지 받지 못했습니다.")
     except (URLError, TimeoutError, OSError):
         sys.exit("Connection failed. Check network and service status.")
     except (KeyError, TypeError, ValueError):

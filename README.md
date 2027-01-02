@@ -74,6 +74,8 @@ Open **Daily closes** for either verified company. If the dates match, **Compare
 
 ### What’s the latest published close? · 마지막 발행일의 종가 조회
 
+[Enter a key for one session in zsh or Bash · zsh 또는 Bash에서 키를 일시적으로 입력하기](#compare-companies-and-read-dart-filings)
+
 [Open Samsung Electronics in your browser](https://kos-mos.kr/research?price=005930&price_period=1#price-history) or follow the [Python guide](https://kos-mos.kr/korean-stocks/daily-prices). The script checks the last published session, then requests its adjusted closing price and volume. The published session can lag the market.
 
 [삼성전자 일봉을 웹에서 열거나](https://kos-mos.kr/ko/research?price=005930&price_period=1#price-history) [Python 안내](https://kos-mos.kr/ko/korean-stocks/daily-prices)를 따라 마지막 발행일의 조정 종가와 거래량을 확인하세요. 발행이 늦어지면 최근 거래일과 다를 수 있습니다.
@@ -351,6 +353,8 @@ To request the industry and reporting period, activate free personal Stocks Basi
 python3 -I stocks.py profile 000660
 ```
 
+[Enter your key once in zsh or Bash · zsh·Bash에서 키 입력하기](#compare-companies-and-read-dart-filings) — Replace both Python lines in that block with the single `profile` command above. 위 `profile` 명령만 실행하려면 링크의 두 Python 명령을 이 한 줄로 바꾸세요.
+
 Check that the returned code is `000660` for SK hynix. For a missing profile (404), check the code and filing coverage. Never paste your key into the command or a public issue.
 
 SK하이닉스라면 결과 첫 열이 `000660`인지 확인하세요. 404가 나오면 코드와 공시 수록 범위를 확인하세요. 키를 명령이나 공개 문의에 붙여 넣지 마세요.
@@ -423,25 +427,49 @@ Read the period end, statement basis, currency and balance check before comparin
 
 총자산을 비교하기 전에 보고기간 말일, 연결·별도 기준, 통화와 재무상태표 검산 결과를 확인하세요. `N/A`는 금액 미확인, `Outside this edition`은 해당 공시 자료에 없는 코드입니다. 종목을 생략하면 삼성전자와 SK하이닉스를 비교합니다.
 
+The **balance check** applies to the financial statement. A separate `different` warning means the exchange list has a different name or market for that code. Check the issuer before comparing figures. `filing_only`, `listing_only` and `unknown` describe coverage in those two lists. `unverified` means the comparison could not be confirmed.
+
+**balance check**는 재무제표 검산 결과입니다. 별도로 `different`가 표시되면 같은 종목코드의 회사명이나 시장이 공시와 거래소 목록에서 다릅니다. 수치를 비교하기 전에 기업을 확인하세요. `filing_only`는 공시에만, `listing_only`는 거래소 목록에만 있고 `unknown`은 양쪽에 모두 없다는 뜻입니다. `unverified`는 대조하지 못한 상태입니다.
+
 ## Compare companies and read DART filings
 
-Get a [free personal Stocks Basic key](https://kos-mos.kr/signup?view=keys). Use your local secret manager to set the environment variable `KOSMOS_API_KEY`. Keep it out of source files, issue reports, prompts and command history. This Bash example reads it without echoing it and discards it when the subshell exits.
+Activate [free personal Stocks Basic](https://kos-mos.kr/signup?view=keys) and create an app key. Save [stocks.py](stocks.py), then paste the whole block into **zsh or Bash** from that folder. Enter the key only at the hidden prompt. The first request compares three companies. The second looks up Samsung filings and runs only if the comparison succeeds.
+
+[무료 개인용 Stocks Basic](https://kos-mos.kr/ko/signup?view=keys)을 활성화하고 앱 키를 만드세요. [stocks.py](stocks.py)를 저장한 폴더에서 **Mac의 zsh 또는 Bash**에 아래 코드 전체를 붙여 넣으세요. `KosMos API key`가 뜨면 키만 입력하세요. 입력한 글자는 화면에 표시되지 않습니다. 세 기업의 재무 비교가 성공하면 삼성전자 공시를 한 번 더 조회합니다.
 
 ```bash
 (
-  read -rs -p 'KosMos API key: ' KOSMOS_API_KEY
-  echo
+  set +x
+  [[ -t 0 ]] || exit 1
+  unset KOSMOS_API_KEY || exit 1
+  printf 'KosMos API key: ' >&2
+  IFS= read -r -s KOSMOS_API_KEY || exit 1
+  printf '\n' >&2
+  [[ -n "$KOSMOS_API_KEY" && "$KOSMOS_API_KEY" != *[[:space:]]* ]] || exit 1
   export KOSMOS_API_KEY
-  python3 -I stocks.py compare 000660 005930 0120G0
+  python3 -I stocks.py compare 000660 005930 0120G0 &&
   python3 -I stocks.py filings 005930
 )
 ```
 
+Press Enter with an empty prompt to cancel. The new key is scoped to this block. Keep it out of commands, source files and issue reports. If only the second request fails, remove the entire `compare` line, including `&&`, before trying again.
+
+빈칸에서 Enter를 누르면 조회를 취소합니다. 입력한 키는 이 코드 안에서만 사용합니다. 키를 명령어나 소스 코드, 공개 문의에 붙여 넣지 마세요. 공시 조회만 실패했다면 `&&`를 포함한 `compare` 줄 전체를 지우고 다시 실행하세요.
+
+**Only need a daily close?** Save [latest_close.py](latest_close.py) and replace both Python lines above with the two lines below. The script checks coverage first, then requests one day. The commands use the official server and set Samsung Electronics as the example.
+
+**일봉만 필요하다면** [latest_close.py](latest_close.py)를 저장하고 위의 두 Python 명령을 아래 두 줄로 교체하세요. 공식 서버에서 수록 범위를 확인한 다음 삼성전자 일봉을 요청합니다.
+
+```sh
+unset KOSMOS_ORIGIN || exit 1
+KOSMOS_SYMBOL=005930 python3 -I latest_close.py
+```
+
 Keep the balance check next to each figure. [Follow a DART receipt](https://kos-mos.kr/tutorials?utm_source=kosmos_github&utm_campaign=filing_period#compare-filings) to check the report name and original filing. The command shows the first page for one publication day.
 
-**No confirmed ticker matches?** Some companies across KOSPI and KOSDAQ are still being matched to codes. To look up Samsung Electronics by name, replace the last command inside the Bash block with `python3 -I stocks.py filings --name "삼성전자"`. Check the issuer and the DART link for each result. A report title can match, too. If you see `last_verified`, check the publication date before using the results.
+**No confirmed ticker matches?** Some companies across KOSPI and KOSDAQ are still being matched to codes. To look up Samsung Electronics by name, replace the last command inside the zsh or Bash block with `python3 -I stocks.py filings --name "삼성전자"`. Check the issuer and the DART link for each result. A report title can match, too. If you see `last_verified`, check the publication date before using the results.
 
-**종목코드 대조 중이라면** 공시가 있어도 코드로 찾지 못할 수 있습니다. 위 Bash 예제의 마지막 명령을 `python3 -I stocks.py filings --name "삼성전자"`로 바꿔 보세요. 보고서 제목에도 검색어가 들어갈 수 있으니 회사명과 DART 원문을 확인하세요. `last_verified`는 마지막으로 확인한 자료입니다. 발행일을 확인하세요.
+**종목코드 대조 중이라면** 공시가 있어도 코드로 찾지 못할 수 있습니다. 위 zsh·Bash 예제의 마지막 명령을 `python3 -I stocks.py filings --name "삼성전자"`로 바꿔 보세요. 보고서 제목에도 검색어가 들어갈 수 있으니 회사명과 DART 원문을 확인하세요. `last_verified`는 마지막으로 확인한 자료입니다. 발행일을 확인하세요.
 
 ## Optional real-time data
 
@@ -459,7 +487,7 @@ If a request fails, check the key for 401, dataset access for 403 and data avail
 - 오리콤을 찾았다면 앱 키를 설정한 뒤 `python3 -I stocks.py profile 010470`으로 같은 기업의 업종과 공시 기준일을 조회하세요.
 - `sample`로 고정 예시 3종목의 등락률을 계산합니다. 전일 종가나 관측값이 없으면 해당 행을 남기고 `N/A`를 표시합니다.
 - `issuer 005930`으로 삼성전자의 공시 기준 시장, 보고 기준일, 회사 페이지와 금융감독원 OpenDART 출처를 확인합니다. 검색, 코드 조회, 고정 예시는 모두 가입이나 키 없이 실행할 수 있습니다.
-- [무료 개인용 키](https://kos-mos.kr/ko/signup?view=keys)를 설정한 뒤 위 Bash 예제를 실행하면 `compare`로 세 기업의 재무 기준을 대조하고 `filings 005930`으로 해당 발행일의 공시 원문을 찾습니다. [Python과 공시 조회](https://kos-mos.kr/ko/docs/rest/quickstart#python-filings)에서 요청과 응답을 확인하세요.
+- [무료 개인용 키](https://kos-mos.kr/ko/signup?view=keys)를 설정한 뒤 [위 zsh·Bash 예제](#compare-companies-and-read-dart-filings)를 실행하면 `compare`로 세 기업의 재무 기준을 대조하고 `filings 005930`으로 해당 발행일의 공시 원문을 찾습니다. [Python과 공시 조회](https://kos-mos.kr/ko/docs/rest/quickstart#python-filings)에서 요청과 응답을 확인하세요.
 - `snapshot 005930`은 [유료 시세 권한](https://kos-mos.kr/ko/docs/kr-market)이 필요합니다. 거래 시각과 영업일을 먼저 확인하세요.
 
 [REST quickstart](https://kos-mos.kr/docs/rest/quickstart) · [MCP 연결](https://kos-mos.kr/ko/docs/ai-tools/quickstart#issuer-call) · [Service status](https://kos-mos.kr/system)
