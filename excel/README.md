@@ -51,6 +51,14 @@ python3 -I new_closes.py --symbols-file watchlist.txt
 python3 -I new_closes.py --market --symbols-file watchlist.txt
 ```
 
+**같은 목록을 다시 확인할 때** · 처음부터 아래 명령을 쓰면 거래일·발행판·목록이 같을 때 제공 범위만 확인합니다. 이때 요청 1회, 차감 0행입니다. 처음이거나 변경이 있으면 시장 전체 행이 차감됩니다.
+
+**Repeat checks** · Use this command from the first run. An unchanged session, edition and list take one request and zero rows. The first run and changes count the full session. [기록 파일 안내 · How the local file works](https://github.com/KosMosData/kosmos-korean-stocks-examples#check-for-updates)
+
+```sh
+python3 -I new_closes.py --market --if-changed daily.kosmos --symbols-file watchlist.txt
+```
+
 [특정 날짜 선택, 누락과 한도 확인 · Dates, missing rows and limits](https://github.com/KosMosData/kosmos-korean-stocks-examples#one-market-day)
 
 ---

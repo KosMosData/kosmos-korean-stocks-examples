@@ -1,5 +1,6 @@
 """Check a stock, a market session or new daily observations after a date."""
 import argparse
+import hashlib
 from datetime import date, timedelta
 from decimal import Decimal
 from http.client import HTTPException
@@ -77,7 +78,7 @@ def published_range():
     return coverage, first, end
 
 
-def new_closes(code, since):
+def new_closes(code, since, show_available=False):
     coverage, first, end = published_range()
     if since > end:
         raise SystemExit(f"Your date is ahead of the published range ending {end}. Check it before retrying.")
@@ -88,10 +89,10 @@ def new_closes(code, since):
     if start < parse_day(coverage["from_available"]):
         raise SystemExit("Requested history starts before the available range. Check coverage first.")
 
-    return stock_rows(code, coverage, first, start, end)
+    return stock_rows(code, coverage, first, start, end, show_available)
 
 
-def stock_rows(code, coverage, first, start, end):
+def stock_rows(code, coverage, first, start, end, show_available=False):
     bars = get(f"/api/v1/daily/stocks/{code}?edition=recent&frequency=day&from={start}&to={end}")
     if bars["edition"] != coverage["edition"]:
         raise SystemExit("Edition changed. Run the same command again with your previous date.")
@@ -101,13 +102,13 @@ def stock_rows(code, coverage, first, start, end):
             or bars["count"] != len(rows) or len(rows) > coverage["session_count"]):
         raise ValueError("Unexpected series.")
     excluded = bars.get("excluded")
-    if excluded != {}:
-        if (not rows and start == end and isinstance(excluded, dict)
-                and list(excluded) == [str(start)] and isinstance(excluded[str(start)], str)
-                and excluded[str(start)].strip()):
-            raise SystemExit(f"{code} was excluded on {start}. Keep your previous date.")
-        raise SystemExit("Check exclusions in this date range. Keep your previous date.")
-    if not rows:
+    if not isinstance(excluded, dict) or len(excluded) + len(rows) > coverage["session_count"]:
+        raise ValueError("Inconsistent exclusions.")
+    for stamp, reason in excluded.items():
+        if (not max(start, first) <= parse_day(stamp) <= end
+                or not isinstance(reason, str) or not reason.strip()):
+            raise ValueError("Invalid exclusion.")
+    if not rows and not excluded:
         if start == end:
             raise SystemExit(f"No row for {code} on {start}. Keep your previous date.")
         raise SystemExit("No observations for this stock in the new range. Keep your previous date.")
@@ -119,12 +120,22 @@ def stock_rows(code, coverage, first, start, end):
         if not isinstance(row, dict) or row.get("symbol") != code:
             raise ValueError("Wrong stock.")
         day = parse_day(row["session_date"])
-        if not (max(start, first) <= day <= end) or (previous is not None and previous >= day):
+        if (not max(start, first) <= day <= end or day.isoformat() in excluded
+                or (previous is not None and previous >= day)):
             raise ValueError("Unexpected or duplicate session.")
         close_and_volume(row)
         close, volume = row["close"], row["volume"]
         lines.append(f"Published session · adjusted {code} {day} {close} KRW {volume} shares")
         previous = day
+    if excluded:
+        if start == end:
+            raise SystemExit(f"{code} was excluded on {start}. Keep your previous date.")
+        message = f"Incomplete range for {code}. Excluded dates: {', '.join(sorted(excluded))}. Keep your previous date."
+        if lines and show_available:
+            print(*lines, sep="\n", flush=True)
+        elif lines:
+            message += " Use --show-available with --since to inspect verified rows."
+        raise SystemExit(message)
     if previous < end:
         print(f"Last observation is {previous}. No row for {end}.", file=sys.stderr)
     return lines
@@ -138,8 +149,82 @@ def session_range(requested):
     return coverage, first, day
 
 
-def market_day(requested, symbols):
-    coverage, _, day = session_range(requested)
+def read_marker(path):
+    if path.is_symlink():
+        raise SystemExit("Use a separate .kosmos file, not a link.")
+    if not path.exists():
+        return None
+    if path.is_file():
+        with path.open("rb") as stream:
+            data = stream.read(128)
+        match = re.fullmatch(rb"KosMos-market-v1 ([0-9]{4}-[0-9]{2}-[0-9]{2}) [0-9a-f]{64}\n", data)
+        if match:
+            try:
+                parse_day(match[1].decode("ascii"))
+                return data
+            except ValueError:
+                pass
+    raise SystemExit("Unrecognized file. Choose a new .kosmos filename. The original was not changed.")
+
+
+def check_market(path, symbols):
+    """Compare public edition metadata, never reuse a price or an authorization."""
+    if path.suffix != ".kosmos":
+        raise SystemExit("Choose a dedicated filename ending in .kosmos.")
+    # An exclusive staging file also prevents overlapping checks of the same marker.
+    pending = path.with_name(path.name + ".part")
+    try:
+        fd = os.open(pending, os.O_CREAT | os.O_WRONLY | os.O_EXCL, 0o600)
+    except FileExistsError:
+        raise SystemExit("A .kosmos.part file exists. Check for another run before removing a stale file.")
+    except OSError:
+        raise SystemExit("Cannot create the marker here. Choose a writable folder.") from None
+    original = os.fstat(fd)
+
+    def owns_pending():
+        try:
+            return os.path.samestat(original, pending.lstat())
+        except FileNotFoundError:
+            return False
+
+    requesting = False
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            previous = read_marker(path)
+            requesting = True
+            coverage, _, day = session_range(None)
+            if previous and day < parse_day(previous.split()[1].decode("ascii")):
+                raise SystemExit("The published session is earlier than the last check. Marker unchanged.")
+            origin = os.getenv("KOSMOS_ORIGIN", "").rstrip("/") or "https://kos-mos.kr"
+            identity = json.dumps([origin, day.isoformat(), coverage["edition"], symbols])
+            digest = hashlib.sha256(identity.encode()).hexdigest()
+            record = f"KosMos-market-v1 {day} {digest}\n".encode("ascii")
+            if record == previous:
+                print(f"{day} Seoul · edition and selection unchanged. No market rows requested. "
+                      "Omit --if-changed and its filename to display the results again.", file=sys.stderr)
+                return
+            lines = market_rows(coverage, day, symbols)
+            requesting = False
+            stream.write(record)
+            stream.flush()
+            os.fsync(stream.fileno())
+        # Never advance on a bad response, an interrupted print or a failed flush.
+        print(*lines, sep="\n", flush=True)
+        if not owns_pending() or read_marker(path) != previous:
+            raise SystemExit("Marker changed during the check. The other version was preserved.")
+        os.replace(pending, path)
+        pending = None  # A new run may already own the same temporary name.
+    except OSError:
+        if requesting:
+            raise  # Preserve HTTP status, retry instructions and network diagnostics.
+        raise SystemExit("Could not finish output or save the marker. Rows may already count. "
+                         "Keep the previous marker.") from None
+    finally:
+        if pending is not None and owns_pending():
+            pending.unlink(missing_ok=True)
+
+
+def market_rows(coverage, day, symbols):
     stamp = day.isoformat()
     try:
         data = get(f"/api/v1/daily/sessions/{stamp}?edition=recent")
@@ -281,7 +366,15 @@ def main():
                         help="Also check these codes locally within the --market response.")
     inputs.add_argument("--symbols-file", action="append", metavar="FILE",
                         help="Check a text column locally (- for stdin). Add --market to request the whole session.")
+    parser.add_argument("--if-changed", action="append", metavar="FILE.kosmos",
+                        help="With --market and no date, remember the last check and skip unchanged downloads.")
+    parser.add_argument("--show-available", action="count", default=0,
+                        help="With --since, show verified rows even on exclusions. Incomplete ranges still exit 1.")
     args = parser.parse_args()
+    if args.show_available and (args.show_available != 1 or not args.since):
+        parser.error("Use --show-available once with --since.")
+    if args.if_changed and (len(args.if_changed) != 1 or args.market != [True]):
+        parser.error("Use --if-changed once with --market and no date.")
     if args.symbols_file:
         if len(args.symbols_file) != 1 or args.since or args.stock or args.date:
             parser.error("Use --symbols-file once, alone or with --market [YYYY-MM-DD].")
@@ -319,12 +412,15 @@ def main():
             codes = read_symbols(args.symbols_file[0])
         if not all(map(valid_code, codes)) or len(set(codes)) != len(codes):
             parser.error("Use distinct six-character codes, e.g. 005930 000660.")
-        lines = market_day(day, codes)
+        if args.if_changed:
+            return check_market(Path(args.if_changed[0]), codes)
+        coverage, _, chosen = session_range(day)
+        lines = market_rows(coverage, chosen, codes)
     else:
         code = os.getenv("KOSMOS_SYMBOL", "005930")
         if not valid_code(code):
             parser.error("Set KOSMOS_SYMBOL to a six-character stock code.")
-        lines = new_closes(code, day)
+        lines = new_closes(code, day, args.show_available)
     for line in lines:
         print(line)
 

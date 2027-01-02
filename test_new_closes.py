@@ -39,7 +39,7 @@ def reply(data, status=200):
 
 class NewClosesTest(unittest.TestCase):
     def cli(self, *responses, since="2026-12-18", symbol="0120G0", start="2026-12-19",
-            args=None, ok=False, key=TEST_KEY, market_day=None, one_code=None, one_day=None, first=False):
+            args=None, ok=False, key=TEST_KEY, market_day=None, one_code=None, one_day=None, first=False, partial=False):
         script = SCRIPT.with_name("latest_close.py") if first else SCRIPT
         opts = ["--since", since] if args is None else args
         env = {"KOSMOS_API_KEY": key}
@@ -72,7 +72,10 @@ class NewClosesTest(unittest.TestCase):
             self.assertEqual(request.get_header("Authorization"), "Bearer " + TEST_KEY)
         self.assertNotIn(TEST_KEY, out.getvalue() + err.getvalue())
         if not ok:
-            self.assertEqual(out.getvalue(), "")
+            if partial:
+                self.assertTrue(out.getvalue())
+            else:
+                self.assertEqual(out.getvalue(), "")
             self.assertTrue(err.getvalue().strip())
         return out.getvalue(), err.getvalue()
 
@@ -303,6 +306,143 @@ class NewClosesTest(unittest.TestCase):
             rows = data["results"][:-1] + [dict(data["results"][-1], **change)]
             with self.subTest(change=change):
                 self.market(reply(COVERAGE), reply(dict(data, results=rows)), args=("--symbols", "005930"))
+
+    def test_unchanged_market_skips_rows_only_after_a_verified_download(self):
+        with tempfile.TemporaryDirectory() as folder:
+            marker = Path(folder) / "daily.kosmos"
+            opts = ["--if-changed", str(marker), "--symbols", "005930", "0120G0"]
+            normal, _ = self.market(reply(COVERAGE), reply(self.session()), args=opts[2:], ok=True)
+            first, _ = self.market(reply(COVERAGE), reply(self.session()), args=opts, ok=True)
+            self.assertEqual(first, normal)
+            record = marker.read_bytes()
+            for text in [TEST_KEY, "005930", "0120G0", "10.00", str(folder)]:
+                self.assertNotIn(text.encode(), record)
+            stdout, note = self.market(reply(COVERAGE), args=opts, ok=True)
+            self.assertEqual(stdout, "")
+            self.assertIn("2026-12-23", note)
+            self.assertIn("unchanged", note)
+            self.assertEqual(record, marker.read_bytes())
+            # The normal command always fetches the whole session, even after an unchanged run.
+            result, _ = self.market(reply(COVERAGE), reply(self.session()), args=opts[2:], ok=True)
+            self.assertEqual(result, normal)
+            # Input method is immaterial. The ordered selection matters.
+            file = Path(folder) / "watchlist.txt"
+            file.write_bytes(b"005930\r\n0120G0\r\n")
+            file_args = [*opts[:2], "--symbols-file", str(file)]
+            self.market(reply(COVERAGE), args=file_args, ok=True)
+            file.write_bytes(b"0120G0\n005930\n")
+            out, _ = self.market(reply(COVERAGE), reply(self.session()), args=file_args, ok=True)
+            self.assertEqual(out.splitlines()[2:], normal.splitlines()[2:][::-1])
+            self.assertNotEqual(record, marker.read_bytes())
+
+    def test_correction_new_session_and_rollback(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "check.kosmos"
+            opts = ["--if-changed", str(path), "--symbols", "005930"]
+            self.market(reply(COVERAGE), reply(self.session()), args=opts, ok=True)
+            original = path.read_bytes()
+            corrected = dict(COVERAGE, edition="b"*64)
+            data = dict(self.session(), edition=corrected["edition"])
+            data["results"][0]["close"] = "12.99"
+            out, _ = self.market(reply(corrected), reply(data), args=opts, ok=True)
+            self.assertIn("12.99 KRW", out)
+            self.assertNotEqual(path.read_bytes(), original)
+            new_day = "2026-12-24"
+            next_range = dict(corrected, last_session=new_day, to_available=new_day, session_count=5)
+            latest = dict(self.session(new_day), edition=corrected["edition"])
+            out, _ = self.market(reply(next_range), reply(latest), day=new_day, args=opts, ok=True)
+            self.assertIn(new_day, out)
+            saved = path.read_bytes()
+            _, err = self.market(reply(corrected), args=opts)
+            self.assertIn("earlier", err)
+            self.assertEqual(saved, path.read_bytes())
+            self.market(reply(next_range), args=opts, ok=True)
+
+    def test_failed_refresh_keeps_previous_marker(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "latest.kosmos"
+            flags = ["--if-changed", str(path)]
+            self.market(reply(COVERAGE), reply(self.session()), args=flags, ok=True)
+            old = path.read_bytes()
+            corrected = dict(COVERAGE, edition="b"*64)
+            for responses in [
+                [reply(corrected), reply(self.session())],
+                [reply(corrected), reply(dict(self.session(), edition="b"*64, count=19))],
+                [reply(corrected), IncompleteRead(TEST_KEY.encode())],
+                [HTTPError(ROOT, 403, TEST_KEY, {}, None)],
+                [reply(corrected), HTTPError(ROOT, 429, TEST_KEY, {"Retry-After": "20"}, None)],
+            ]:
+                self.market(*responses, args=flags)
+                self.assertEqual(old, path.read_bytes())
+                self.assertEqual(list(path.parent.iterdir()), [path])
+            self.market(reply(corrected), reply(dict(self.session(), edition="b"*64)), args=flags, ok=True)
+            self.assertNotEqual(old, path.read_bytes())
+
+    def test_marker_must_be_explicit_and_separate(self):
+        with tempfile.TemporaryDirectory() as folder:
+            p = Path(folder) / "today.kosmos"
+            flags = ["--if-changed", str(p)]
+            for args in [[], ["--market", "2026-12-23"], ["--stock", "005930"], ["--since", "2026-12-18"],
+                         ["--market", *flags]]:
+                self.cli(args=[*args, *flags])
+            self.market(args=["--if-changed", str(p.with_suffix(".txt"))])
+            self.assertFalse(p.exists())
+            for data in [b"", b"005930\n", TEST_KEY.encode(), b"A"*500]:
+                p.write_bytes(data)
+                self.market(args=flags)
+                self.assertEqual(data, p.read_bytes())
+            p.unlink()
+            try:
+                p.symlink_to("missing.kosmos")
+            except (NotImplementedError, OSError):
+                return
+            self.market(args=flags)
+            self.assertTrue(p.is_symlink())
+            self.assertFalse(p.exists())
+
+    def test_refresh_keeps_auth_network_and_request_limit_messages(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "daily.kosmos"
+            flags = ["--if-changed", str(path)]
+            for issue, clue in ((HTTPError(ROOT, 403, TEST_KEY, {}, None), "HTTP 403"),
+                                (HTTPError(ROOT, 429, TEST_KEY, {"Retry-After": "60"}, None), "60 seconds"),
+                                (TimeoutError(TEST_KEY), "service status")):
+                _, warning = self.market(issue, args=flags)
+                self.assertIn(clue, warning)
+                self.assertFalse(path.exists())
+            _, warning = self.market(reply(COVERAGE), HTTPError(ROOT, 403, TEST_KEY, {}, None), args=flags)
+            self.assertIn("HTTP 403", warning)
+            self.assertFalse(path.exists())
+
+    def test_partial_range_requires_opt_in_and_never_reports_success(self):
+        packet = dict(series(MONDAY, WEDNESDAY), excluded={"2026-12-22": "reason not for display"})
+        args = ["--since", "2026-12-18", "--show-available"]
+        _, error = self.cli(reply(COVERAGE), reply(packet))
+        self.assertIn("2026-12-22", error)
+        self.assertIn("--show-available", error)
+        self.assertNotIn("reason not for display", error)
+        expected, _ = self.cli(reply(COVERAGE), reply(series(MONDAY, WEDNESDAY)), ok=True)
+        out, warning = self.cli(reply(COVERAGE), reply(packet), args=args, partial=True)
+        self.assertEqual(out, expected)
+        self.assertIn("2026-12-22", warning)
+        self.assertIn("Keep your previous date", warning)
+        self.assertNotIn("reason not for display", warning)
+        restored, _ = self.cli(reply(COVERAGE), reply(series(MONDAY, WEDNESDAY)), args=args, ok=True)
+        self.assertEqual(restored, expected)
+
+    def test_never_show_bad_data_despite_opt_in(self):
+        flags = ["--since", "2026-12-18", "--show-available"]
+        packet = series(MONDAY, WEDNESDAY)
+        for invalid in (["2026-12-22"], {"2026-12-21": "duplicate"}, {"2026-12-18": "earlier"},
+                        {"2026-12-24": "later"}, {"2026-12-22": " "}, {"2026-12-22": 123},
+                        {"2026-22-12": "invalid"}):
+            self.cli(reply(COVERAGE), reply(dict(packet, excluded=invalid)), args=flags)
+        missing = {"2026-12-22": "held"}
+        for packet in (series(MONDAY, dict(WEDNESDAY, symbol="000660")),
+                       series(MONDAY, dict(WEDNESDAY, close="-3")), series()):
+            self.cli(reply(COVERAGE), reply(dict(packet, excluded=missing)), args=flags)
+        for args in (["--market"], ["--stock", "005930"], [], flags):
+            self.cli(args=[*args, "--show-available"])
 
     def test_weekend_gap_and_reported_zero(self):
         result, _ = self.cli(reply(COVERAGE), reply(series(MONDAY, WEDNESDAY)), ok=True)

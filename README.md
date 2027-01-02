@@ -16,7 +16,7 @@ Read a three-stock sample, look up a Korean issuer with MCP and compare financia
 
 **[Check stock codes with GitHub Copilot CLI, Codex CLI, Claude Code or Gemini CLI · AI로 종목코드 대조](plugins/kosmos-korean-issuers/README.md)** · [VS Code / Cursor](#connect-an-editor)
 
-[Check a watchlist in two requests · 관심 종목 일봉을 두 번의 요청으로 확인하기](#one-market-day) · Stocks Basic
+[Check a watchlist in two requests · 관심 종목 일봉을 두 번의 요청으로 확인하기](#one-market-day) · [Skip unchanged downloads · 바뀐 자료만 받기](#check-for-updates) · Stocks Basic
 
 [Get only newer daily closes · 이전 조회일 이후의 종가 받기](#pick-up-after-a-break--마지막-조회일-이후의-일봉만-받기) · Stocks Basic
 
@@ -128,6 +128,26 @@ Omit `--symbols` and the codes for totals only. To pick a date, put `YYYY-MM-DD`
 
 전체 집계만 보려면 `--symbols`부터 뒤를 지우세요. 날짜를 지정하려면 `--market` 바로 뒤에 `YYYY-MM-DD` 형식으로 입력하세요. 해당 날짜에 자료가 없으면 다른 날짜로 바꾸지 않고 종료합니다.
 
+### Check for updates
+
+**같은 목록을 자주 확인하시나요?** 첫 조회부터 아래 명령을 사용하세요. `--symbols 005930 000660` 대신 `--symbols-file watchlist.txt`를 써도 됩니다.
+
+**Checking the same watchlist often?** Start with this command. You can replace `--symbols 005930 000660` with `--symbols-file watchlist.txt`.
+
+```sh
+python3 -I new_closes.py --market --if-changed daily.kosmos --symbols 005930 000660
+```
+
+| When you run it · 실행 시점 | Requests · 요청 | Rows counted · 차감 행 |
+| --- | ---: | --- |
+| First check · 첫 조회 | 2 | Whole session · 시장 전체 |
+| Same published day, edition and ordered list · 거래일·발행판·종목 순서까지 동일 | 1 | 0 |
+| New day, revised edition or different list · 새 거래일·정정판·목록 변경 | 2 | Whole session · 시장 전체 |
+
+`unchanged`이면 새로 출력할 행이 없습니다. 이 옵션은 최신 발행일 하루만 확인합니다. `daily.kosmos`에는 날짜와 대조용 해시만 남습니다. 결과를 다시 받거나 날짜를 지정하려면 `--if-changed daily.kosmos`를 빼세요. 강제 종료 후 `.part` 파일이 남으면 이전 작업이 끝났는지 확인한 뒤 남은 임시 파일만 지우세요.
+
+An unchanged check prints a notice to stderr and no rows to stdout. This checks only the latest published day. The local file holds a date and a fingerprint. Omit `--if-changed daily.kosmos` to see results again or to request a specific date. Only remove a leftover `.part` file after confirming the earlier run has stopped.
+
 ### Pick up after a break · 마지막 조회일 이후의 일봉만 받기
 
 Set `KOSMOS_SYMBOL` for the stock you want to follow. It defaults to `005930`. This command does not carry over the code from `--stock` or `--symbols`.
@@ -146,9 +166,17 @@ The script checks the latest published session first. If nothing newer is availa
 
 새로 발행된 거래일이 없으면 제공 범위 확인 1회로 끝납니다. 새 거래일이 있으면 한 번 더 요청해 입력일 다음 날부터 발행된 조정 종가(원)와 거래량(주)을 날짜순으로 출력합니다. 자료가 없는 날짜는 채우지 않으며 거래량 0은 그대로 표시합니다.
 
-For the next run, use the last date you verified in the output. Keep your previous date if you receive no rows or an error. To check earlier price revisions, request those dates separately. The script saves nothing and does not retry.
+**제외일이 있으면** 기본 명령은 날짜를 알려주고 멈춥니다. 나머지 행도 보려면 처음부터 아래 옵션을 쓰세요. 제외일이 있으면 종료 코드가 1이므로 마지막 확인일을 그대로 두세요. 재실행하면 반환된 행이 다시 차감됩니다.
 
-다음 조회에는 출력된 행 중 마지막으로 확인한 날짜를 쓰세요. 결과가 없거나 오류가 나면 기존 날짜를 유지하세요. 과거 조정주가가 정정됐는지 보려면 해당 기간을 따로 조회하세요. 파일 저장이나 자동 재시도는 없습니다.
+**If a date is excluded**, the default command lists the date and stops. Use the option below from the start to see the other verified rows. An incomplete range still exits with code 1. Keep your previous date. Each run counts all returned rows.
+
+```sh
+python3 -I new_closes.py --since 2026-12-18 --show-available
+```
+
+For the next run, use the last date you verified in the output. Keep your previous date if you receive no rows or an error. To check earlier price revisions, request those dates separately. The `--since` command saves nothing and does not retry.
+
+다음 조회에는 출력된 행 중 마지막으로 확인한 날짜를 쓰세요. 결과가 없거나 오류가 나면 기존 날짜를 유지하세요. 과거 조정주가가 정정됐는지 보려면 해당 기간을 따로 조회하세요. `--since`는 파일을 저장하거나 자동으로 재시도하지 않습니다.
 
 ## Run the Python examples · Python 실습
 
