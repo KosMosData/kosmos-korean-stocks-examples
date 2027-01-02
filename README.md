@@ -160,6 +160,18 @@ When a request returns 429, check the retry interval before trying again. A 403 
 
 **Compare balance sheets**는 삼성전자와 SK하이닉스를 고정 비교합니다. **Filings by stock code**는 해당 게시일에 공시가 없으면 0건으로 나옵니다. HTTP 429가 뜨면 `Retry-After`에 표시된 시간만큼 기다렸다가 다시 보내세요.
 
+### Get one daily close in Postman · Postman으로 하루치 종가 조회하기
+
+Use the [full collection](https://raw.githubusercontent.com/KosMosData/kosmos-korean-stocks-examples/main/KosMos.postman_collection.json) in a private workspace with the local key above. In folder 02, send these two requests separately. Each counts toward your Basic limit.
+
+1. Send **Daily coverage**. Copy `last_session` to the collection’s local `session` value (YYYY-MM-DD). This is the last published market date, which can lag the market.
+2. Check `code` and send **Daily bar by stock code** once. Open **Visualize** to check the stock, date, adjusted close in KRW and volume in shares. If the two `edition` IDs differ, check coverage again. An empty result means no bar for that date. Zero volume on a reported bar is valid.
+
+위에서 설정한 로컬 키와 [전체 컬렉션](https://raw.githubusercontent.com/KosMosData/kosmos-korean-stocks-examples/main/KosMos.postman_collection.json)을 비공개 워크스페이스에서 사용하세요. 02 폴더의 두 요청을 따로 보냅니다. 각각 Basic 한도에 포함됩니다.
+
+1. **Daily coverage**를 보내고 `last_session` 날짜를 컬렉션 변수 `session`의 로컬 값에 YYYY-MM-DD 형식으로 넣으세요. 마지막으로 발행된 시장 거래일이므로 실제 최근 거래일보다 늦을 수 있습니다.
+2. `code`를 확인한 뒤 **Daily bar by stock code**를 한 번 보내세요. **Visualize**에서 종목, 날짜, 조정 종가(원), 거래량(주)을 확인합니다. 두 응답의 `edition` ID가 다르면 제공 범위를 다시 확인하세요. 결과가 비어 있으면 해당 날짜의 일봉이 없는 것입니다. 일봉에 기록된 거래량이 0인 경우도 있습니다.
+
 ## Run the command line example without an account
 
 ```sh
