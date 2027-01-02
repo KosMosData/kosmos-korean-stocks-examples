@@ -24,6 +24,30 @@ Read a three-stock sample, look up a Korean issuer with MCP and compare financia
 
 [한국 종목코드 한 열 검사하기](https://kos-mos.kr/ko/developers?utm_source=kosmos_github&utm_campaign=stock_starter#code-checker)에서 제목을 빼고 한 열을 붙여 넣으세요. 복원 후보를 눌러 기업명을 확인하고, 붙여 넣을 열을 먼저 텍스트로 설정하세요. `0127E0` 같은 코드가 숫자로 바뀌는 것도 막을 수 있습니다.
 
+### Check a list before a join · 데이터 결합 전 종목코드 대조
+
+Does `000660.KQ` match the market in its filing? Save [reconcile_issuers.py](reconcile_issuers.py) and [kosmos_stocks.py](kosmos_stocks.py) in the same folder and run the command there. Python 3.9+ needs no packages, account or API key.
+
+`000660.KQ`가 공시 당시 시장과 맞는지 확인해 보세요. [대조 예제](reconcile_issuers.py)와 [조회 모듈](kosmos_stocks.py)을 같은 폴더에 저장하고 그 안에서 실행하세요. Python 3.9 이상에서 가입이나 키 없이 사용할 수 있습니다.
+
+```bash
+python3 reconcile_issuers.py 005930.KS 000660.KQ 005930 0120G0 99999Z 5930
+```
+
+- **Row 2** · `.KQ` claims KOSDAQ. A KOSPI filing flags a market mismatch. Check the reporting date before editing the row. **2행** · 공시는 코스피인데 입력은 코스닥이면 불일치로 표시합니다. 수정 전에 보고기간 말일을 확인하세요.
+- **Row 3** · `duplicate_of: 1` preserves the row for your join. **3행** · 첫 행의 코드가 다시 나와도 원래 순서를 유지합니다.
+- **Row 6** · `5930` stays invalid. **6행** · 앞자리에 0을 임의로 붙이지 않습니다.
+
+For a public code column, use `python3 reconcile_issuers.py -` with one code per line on standard input. Only distinct, valid six-character codes go to KosMos. Keep account and position data out. A missing entry in a filing edition does not establish delisting. Exit 2 means the run is incomplete or the command was invalid. Review flagged rows even on exit 0.
+
+공개 코드만 한 줄에 하나씩 표준 입력으로 전달할 때는 `python3 reconcile_issuers.py -`를 사용하세요. 유효한 여섯 자리 코드를 중복 없이 한 번씩만 조회합니다. 계좌와 보유 내역은 넣지 마세요. 해당 판본에 없어도 상장 폐지로 판단할 수 없습니다. 종료 코드 2는 검사 미완료 또는 명령 오류입니다. 0이어도 표시된 행은 확인하세요.
+
+**Using an AI assistant? · AI로 확인하려면** [Connect the public tools](https://kos-mos.kr/korean-stocks/mcp) · [공개 도구 연결](https://kos-mos.kr/ko/korean-stocks/mcp) · [Reconciliation skill and output rules · 대조 절차와 결과 형식](skills/reconcile-korean-issuers/SKILL.md)
+
+> Check 005930.KS, 005930.KQ and 5930 in order. Show duplicate rows, market conflicts, filing dates and sources.
+>
+> 005930.KS, 005930.KQ, 5930을 순서대로 대조해 중복, 시장 불일치, 보고기간 말일과 출처를 보여 줘.
+
 ### [Compare reporting dates in Colab · 공시 기준일 비교하기](https://colab.research.google.com/github/KosMosData/kosmos-korean-stocks-examples/blob/main/quickstart.ipynb)
 
 Compare two companies you follow. Run the first three code cells and enter two stock codes in the third. Try Samyang Biopharm (`0120G0`) and NAVER (`035420`). Keep the leading zeros. Leave `peer_code` blank for a sample comparison. Check both markets at filing, reporting period ends and sources without a KosMos account or key.
