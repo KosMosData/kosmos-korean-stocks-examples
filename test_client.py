@@ -7,6 +7,10 @@ from urllib.error import HTTPError
 from kosmos_stocks import Client, KosMosError
 
 
+def statement(code):
+    return dict(code=code, period_end="2026-09-30", basis="consolidated", balance_check="matched")
+
+
 class ClientTests(unittest.TestCase):
     def setUp(self):
         self.client = Client(api_key="test-value")
@@ -45,7 +49,7 @@ class ClientTests(unittest.TestCase):
     def test_up_to_twenty_companies_in_one_request(self):
         codes = ["0120G0", "000660"] + [f"{i:06d}" for i in range(18)]
         for n in (1, 10, 11, 20):
-            rows = [{"code": c} for c in codes[1:n]]
+            rows = [statement(c) for c in codes[1:n]]
             payload = dict(results=rows, total=n-1, count=n-1, next_cursor=None,
                            outside_directory=[codes[0]])
             reply = io.BytesIO(json.dumps(payload).encode())
@@ -64,8 +68,20 @@ class ClientTests(unittest.TestCase):
                     self.client.fundamentals(*codes)
             http.assert_not_called()
 
+    def test_reject_incomplete_financial_fields(self):
+        for field in ("period_end", "basis", "balance_check"):
+            row = statement("005930")
+            del row[field]
+            packet = dict(results=[row], total=1, count=1, next_cursor=None, outside_directory=[])
+            reply = io.BytesIO(json.dumps(packet).encode())
+            reply.status = 200
+            with patch.object(self.client._http, "open", return_value=reply) as http:
+                with self.assertRaises(KosMosError):
+                    self.client.fundamentals("005930")
+                http.assert_called_once()
+
     def test_no_silent_partial_results(self):
-        packet = dict(results=[{"code": "000660"}], total=1, count=1, next_cursor=None,
+        packet = dict(results=[statement("000660")], total=1, count=1, next_cursor=None,
                       outside_directory=["0120G0"])
         for changed in ({"count": True}, {"total": 2}, {"next_cursor": "more"}, {"results": [None]},
                         {"results": [{"code": "005930"}]}, {"outside_directory": []},
@@ -78,7 +94,7 @@ class ClientTests(unittest.TestCase):
                 http.assert_called_once()
 
     def test_partial_http_status_is_not_success(self):
-        packet = dict(results=[{"code": "000660"}], total=1, count=1,
+        packet = dict(results=[statement("000660")], total=1, count=1,
                       next_cursor=None, outside_directory=[])
         reply = io.BytesIO(json.dumps(packet).encode())
         reply.status = 206

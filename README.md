@@ -1,5 +1,7 @@
 # Korean stocks in Python · 한국 주식 데이터 실습
 
+[Install the Python client · Python 설치](#python-install)  ·  [Latest published close · 최근 수정종가](#published-close)
+
 **[Look up a company in your browser](https://kos-mos.kr/developers?utm_source=kosmos_github&utm_campaign=stock_starter#try-issuer) · [설치 없이 한국 기업 조회하기](https://kos-mos.kr/ko/developers?utm_source=kosmos_github&utm_campaign=stock_starter#try-issuer)**
 
 Search by company name or stock code. If `SK` returns several matches, enter `034730` for SK or `000660` for SK hynix. Check the filing market, reporting period end and source without installing anything, signing in or using an API key.
@@ -186,6 +188,8 @@ For the next run, use the last date you verified in the output. Keep your previo
 
 다음 조회에는 출력된 행 중 마지막으로 확인한 날짜를 쓰세요. 결과가 없거나 오류가 나면 기존 날짜를 유지하세요. 과거 조정주가가 정정됐는지 보려면 해당 기간을 따로 조회하세요. `--since`는 파일을 저장하거나 자동으로 재시도하지 않습니다.
 
+<a id="python-install"></a>
+
 ## Run the Python examples · Python 실습
 
 Open a **new, empty folder**. If you already use `StocksClient`, keep its environment. Both clients import as `kosmos_stocks`, so install this example’s `Client` in a separate environment. You can skip setup in Colab.
@@ -197,16 +201,16 @@ Open a **new, empty folder**. If you already use `StocksClient`, keep its enviro
 ```sh
 python3 -m venv .venv-kosmos
 . .venv-kosmos/bin/activate
-python3 -m pip install https://github.com/KosMosData/kosmos-korean-stocks-examples/releases/download/v1.0.0/kosmos_korean_stocks-1.0.0-py3-none-any.whl
+python3 -m pip install --no-index --no-deps https://github.com/KosMosData/kosmos-korean-stocks-examples/releases/download/v1.1.0/kosmos_korean_stocks-1.1.0-py3-none-any.whl#sha256=e4f2d53753e27653e6e561846586edfc04865133fa3404cd177db7fb8c87ab15
 ```
 
 **Windows · PowerShell**
 
-Download `kosmos_korean_stocks-1.0.0-py3-none-any.whl` from [Release v1.0.0](https://github.com/KosMosData/kosmos-korean-stocks-examples/releases/tag/v1.0.0) into the same folder. 배포 페이지의 Assets에서 위 파일을 실습 폴더에 내려받으세요.
+Download `kosmos_korean_stocks-1.1.0-py3-none-any.whl` from [Release v1.1.0](https://github.com/KosMosData/kosmos-korean-stocks-examples/releases/tag/v1.1.0) into the same folder. 배포 페이지의 Assets에서 위 파일을 실습 폴더에 내려받으세요.
 
 ```powershell
 py -3 -m venv .venv-kosmos
-.\.venv-kosmos\Scripts\python.exe -I -m pip install --no-index .\kosmos_korean_stocks-1.0.0-py3-none-any.whl
+.\.venv-kosmos\Scripts\python.exe -I -m pip install --no-index .\kosmos_korean_stocks-1.1.0-py3-none-any.whl
 ```
 
 **First request · 첫 조회**
@@ -259,12 +263,37 @@ try:
     for row in client.fundamentals("005930", "000660")["results"]:
         print(row["code"], row["period_end"], row["basis"], row["balance_check"])
 except KosMosError as error:
-    print(error.status, error.retry_after)
+    print(error, error.retry_after)
 ```
 
-**Comparing 11–20 companies?** The v1.0.0 wheel returns just the first 10 matches. Use the [standalone comparison](#compare-a-watchlist) below. The [current Python source](kosmos_stocks.py) also checks that every requested code is accounted for in `results` or `outside_directory`.
+**Compare up to 20 companies in one request · 한 번에 최대 20종목 비교**
 
-**11~20종목을 조회할 때** v1.0.0 설치 파일은 첫 10건까지만 반환합니다. 아래의 단독 실행 예제나 최신 소스의 `Client.fundamentals`를 사용하세요. 기존 설치 파일은 그대로 둘 수 있습니다.
+Pass distinct codes as text. Check `results` for matches and `outside_directory` for the others. If you still use v1.0.0, its first page stops at 10 matches. Install v1.1.0 above in a new environment or use the [standalone comparison](#compare-a-watchlist).
+
+중복 없이 종목코드를 문자열로 전달하세요. 명부에 있는 종목은 `results`에, 없는 종목은 `outside_directory`에 표시됩니다. v1.0.0은 첫 10건까지만 반환합니다. 위 안내에 따라 새 가상환경에 v1.1.0을 설치하거나 [단독 실행 예제](#compare-a-watchlist)를 사용하세요.
+
+<a id="published-close"></a>
+
+### Get the latest published close · 최근 게시된 수정종가 확인
+
+With v1.1.0 and your private Stocks Basic key, run this in the same environment. The client checks the latest published market session, then asks for Samsung Electronics on that date. This uses two requests. Check the date alongside the price.
+
+v1.1.0을 설치한 환경에서 개인용 Stocks Basic 키로 실행하세요. 먼저 최근 게시된 거래일을 확인하고, 그 날짜의 삼성전자 일봉을 조회합니다. 두 번의 요청을 사용하며 가격 옆에 표시된 거래일은 오늘보다 이전일 수 있습니다.
+
+```python
+from kosmos_stocks import Client, KosMosError
+
+try:
+    row = Client().latest_close("005930")
+except KosMosError as error:
+    print(error)
+else:
+    print(row["symbol"], row["session_date"], row["close"], "KRW", row["volume"], "shares")
+```
+
+**HTTP 422?** Read `Client().daily_coverage()` once. Choose dates between `from_available` and `to_available`. Use `last_session` for the latest published market date. If the stock has no row or the edition changes, keep your previous date. The client never substitutes a different session.
+
+**HTTP 422가 나오면** `Client().daily_coverage()`로 제공 범위를 확인하세요. `from_available`부터 `to_available` 사이에서 날짜를 선택하세요. 가장 최근에 게시된 거래일은 `last_session`입니다. 해당 종목의 값이 없거나 조회 중 판본이 바뀌면 이전에 저장한 날짜를 유지하세요. 다른 날의 가격으로 대체하지 않습니다.
 
 | Call | Result |
 | --- | --- |

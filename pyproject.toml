@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kosmos-korean-stocks"
-version = "1.0.1"
+version = "1.1.0"
 description = "Official KosMos Python client for Korean stock data and public issuer MCP lookups"
 readme = "PYPI.md"
 requires-python = ">=3.9"
