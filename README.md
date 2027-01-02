@@ -6,6 +6,8 @@ Search by company name or stock code. If `SK` returns several matches, enter `03
 
 기업명이나 종목코드로 검색하세요. `SK`로 검색해 여러 기업이 나오면 SK는 `034730`, SK하이닉스는 `000660`을 입력하세요. 설치나 가입, API 키 없이 공시 당시 시장과 보고기간 말일, 출처를 확인할 수 있습니다.
 
+[Compare ex-dividend and record dates](https://kos-mos.kr/docs/rest/korean-ex-dividend-dates?ticker=084440#dividend-filings) · [배당락일과 배당기준일 비교하기](https://kos-mos.kr/ko/docs/rest/korean-ex-dividend-dates?ticker=084440#dividend-filings) · [Python walkthrough · 두 공시 읽는 법](dividends/)
+
 **Preview an API request** · [SK `034730`](https://kos-mos.kr/docs/rest/issuer-overview?symbol=034730#request) · [SK hynix `000660`](https://kos-mos.kr/docs/rest/issuer-overview?symbol=000660#request) · [GS Holdings `078930`](https://kos-mos.kr/docs/rest/issuer-overview?symbol=078930#request) · [LS `006260`](https://kos-mos.kr/docs/rest/issuer-overview?symbol=006260#request)
 
 **API 요청 미리보기** · [SK `034730`](https://kos-mos.kr/ko/docs/rest/issuer-overview?symbol=034730#request) · [SK하이닉스 `000660`](https://kos-mos.kr/ko/docs/rest/issuer-overview?symbol=000660#request) · [GS `078930`](https://kos-mos.kr/ko/docs/rest/issuer-overview?symbol=078930#request) · [LS `006260`](https://kos-mos.kr/ko/docs/rest/issuer-overview?symbol=006260#request)
