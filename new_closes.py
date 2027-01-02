@@ -1,4 +1,4 @@
-"""Check a stock, a market session or new daily observations after a date."""
+"""Check selected stocks, a market session or new daily observations after a date."""
 import argparse
 import hashlib
 from datetime import date, timedelta
@@ -368,8 +368,10 @@ def main():
                       help="Summarize one session. Defaults to the latest published date. Ignores KOSMOS_SYMBOL.")
     mode.add_argument("--stock", action="append", metavar="CODE",
                       help="One stock for one day. Returns at most one row. Ignores KOSMOS_SYMBOL.")
+    mode.add_argument("--stocks", nargs="+", action="append", metavar="CODE",
+                      help="Send 1 to 4 codes to KosMos for one day. Uses one coverage request plus one per code.")
     parser.add_argument("--date", action="append", metavar="YYYY-MM-DD",
-                        help="Day for --stock (Seoul time). Defaults to the latest published date.")
+                        help="Day for --stock or --stocks (Seoul time). Defaults to the latest published date.")
     inputs = parser.add_mutually_exclusive_group()
     inputs.add_argument("--symbols", nargs="+", action="append", metavar="CODE",
                         help="Also check these codes locally within the --market response.")
@@ -385,7 +387,7 @@ def main():
     if args.if_changed and (len(args.if_changed) != 1 or args.market != [True]):
         parser.error("Use --if-changed once with --market and no date.")
     if args.symbols_file:
-        if len(args.symbols_file) != 1 or args.since or args.stock or args.date:
+        if len(args.symbols_file) != 1 or args.since or args.stock or args.stocks or args.date:
             parser.error("Use --symbols-file once, alone or with --market [YYYY-MM-DD].")
         if not args.market:
             codes = read_symbols(args.symbols_file[0])
@@ -396,10 +398,10 @@ def main():
                 print(f"{len(codes)} codes. Format checked offline. No request sent.")
                 print("Add --market to download one full session. All codes stay local, but all returned rows count.")
             return
-    if len(args.since or args.market or args.stock or []) != 1:
+    if len(args.since or args.market or args.stock or args.stocks or []) != 1:
         parser.error("Specify one mode once.")
-    if args.date and (not args.stock or len(args.date) != 1):
-        parser.error("Use --date once with --stock.")
+    if args.date and (not (args.stock or args.stocks) or len(args.date) != 1):
+        parser.error("Use --date once with --stock or --stocks.")
     if args.symbols and not args.market:
         parser.error("--symbols requires --market.")
     value = (args.since or args.market or args.date or [True])[0]
@@ -407,12 +409,22 @@ def main():
         day = None if value is True else parse_day(value)
     except ValueError:
         parser.error("Use a calendar date such as 2026-12-18.")
-    if args.stock:
-        code = args.stock[0]
-        if not valid_code(code):
-            parser.error("Use a six-character stock code, e.g. 005930.")
+    if args.stock or args.stocks:
+        codes = args.stock or args.stocks[0]
+        # One coverage check leaves four requests in a fresh Stocks Basic window.
+        if len(codes) > 4 or len(set(codes)) != len(codes) or not all(map(valid_code, codes)):
+            parser.error("Use 1 to 4 distinct six-character stock codes, e.g. 005930 0120G0.")
         coverage, first, chosen = session_range(day)
-        lines = stock_rows(code, coverage, first, chosen, chosen)
+        lines = []
+        for code in codes:
+            try:
+                lines.extend(stock_rows(code, coverage, first, chosen, chosen))
+            except (SystemExit, ValueError, KeyError, TypeError, OSError, HTTPException):
+                if args.stocks:
+                    print(f"Stopped at stock {len(lines) + 1} for {chosen}. "
+                          f"Verified {len(lines)} of {len(codes)}. "
+                          "All rows returned by the API still count.", file=sys.stderr)
+                raise
     elif args.market:
         if args.symbols and len(args.symbols) != 1:
             parser.error("Specify --symbols once.")

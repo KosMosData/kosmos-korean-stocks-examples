@@ -24,6 +24,8 @@ Read a three-stock sample, look up a Korean issuer with MCP and compare financia
 
 **[Check stock codes with GitHub Copilot CLI, Codex CLI, Claude Code or Gemini CLI · AI로 종목코드 대조](plugins/kosmos-korean-issuers/README.md)** · [VS Code / Cursor](#connect-an-editor)
 
+[Daily closes for 1 to 4 stocks · 관심 종목 1~4개의 종가만 받기](#few-stocks) · Stocks Basic
+
 [Check a watchlist in two requests · 관심 종목 일봉을 두 번의 요청으로 확인하기](#one-market-day) · [Skip unchanged downloads · 바뀐 자료만 받기](#check-for-updates) · Stocks Basic
 
 [Get only newer daily closes · 이전 조회일 이후의 종가 받기](#pick-up-after-a-break--마지막-조회일-이후의-일봉만-받기) · Stocks Basic
@@ -110,6 +112,26 @@ To request December 14 and 15 in the examples above, enter these dates. 아래 �
 No row means the response contained neither a price nor an exclusion for that date. An excluded date was explicitly left out. In both cases, keep your last verified date.
 
 No row는 해당 날짜에 가격과 제외 기록이 모두 없다는 뜻입니다. excluded는 해당 날짜의 자료가 명시적으로 제외됐다는 뜻입니다. 두 경우 모두 마지막으로 확인한 날짜를 유지하세요.
+
+<a id="few-stocks"></a>
+
+### Daily closes for 1 to 4 stocks · 관심 종목 1~4개의 종가만 받기
+
+Save [new_closes.py](new_closes.py) and activate [Stocks Basic](https://kos-mos.kr/signup?view=keys). Set your app key only in the `KOSMOS_API_KEY` environment variable. Leave `KOSMOS_ORIGIN` unset.
+
+위 파일을 저장하고 [개인용 무료 Stocks Basic](https://kos-mos.kr/ko/signup?view=keys)을 활성화하세요. 앱 키는 환경 변수 `KOSMOS_API_KEY`에만 넣고 `KOSMOS_ORIGIN`은 비워 두세요.
+
+```sh
+python3 -I new_closes.py --stocks 005930 000660 0120G0
+```
+
+This checks the latest published date once, then sends each code to KosMos for its adjusted close and volume. **Three stocks use four requests and at most three rows.** To keep codes on your computer, [download the full session](#one-market-day) instead. All rows in that download count.
+
+마지막 발행일을 한 번 확인한 뒤 종목코드를 하나씩 KosMos에 보내 같은 날의 조정 종가와 거래량을 받습니다. **세 종목이면 요청 4회, 최대 3행입니다.** 코드를 외부로 보내지 않으려면 [하루치 시장 전체 자료](#one-market-day)를 받아 내 컴퓨터에서 고르세요. 받은 행 전체가 차감됩니다.
+
+Add `--date YYYY-MM-DD` to choose a trading day. Four codes use all five requests in a fresh 60-second Basic window. The script prints prices only after verifying every row. If it stops early, rows already received still count.
+
+원하는 거래일이 있으면 `--date YYYY-MM-DD`를 붙이세요. 네 종목을 조회하면 Basic의 60초당 요청 5회를 모두 씁니다. 모든 종목이 확인되면 가격을 표시합니다. 도중에 멈춰도 이미 받은 행은 차감됩니다.
 
 ### One market day
 

@@ -39,7 +39,8 @@ def reply(data, status=200):
 
 class NewClosesTest(unittest.TestCase):
     def cli(self, *responses, since="2026-12-18", symbol="0120G0", start="2026-12-19",
-            args=None, ok=False, key=TEST_KEY, market_day=None, one_code=None, one_day=None, first=False, partial=False):
+            args=None, ok=False, key=TEST_KEY, market_day=None, one_code=None, one_day=None, first=False, partial=False,
+            codes=()):
         script = SCRIPT.with_name("latest_close.py") if first else SCRIPT
         opts = ["--since", since] if args is None else args
         env = {"KOSMOS_API_KEY": key}
@@ -65,6 +66,9 @@ class NewClosesTest(unittest.TestCase):
             paths[1] = f"sessions/{market_day}?edition=recent"
         if one_code is not None:
             paths[1] = f"stocks/{one_code}?edition=recent&frequency=day&from={one_day}&to={one_day}"
+        if codes:
+            paths[1:] = [f"stocks/{code}?edition=recent&frequency=day&from={one_day}&to={one_day}"
+                         for code in codes]
         for call, path in zip(http.call_args_list, paths):
             request = call.args[0]
             self.assertEqual(request.get_method(), "GET")
@@ -155,6 +159,66 @@ class NewClosesTest(unittest.TestCase):
         opts = ["--stock", code] + (["--date", day] if day else [])
         return self.cli(*responses, args=opts, ok=ok, symbol="000660",
                         one_code=code, one_day=day or "2026-12-23")
+
+    def test_few_stocks_share_one_coverage_and_keep_input_order(self):
+        codes = ["0120G0", "005930", "000660", "000001"]
+        day = "2026-12-23"
+        rows = [dict(WEDNESDAY, symbol=code, close=str(i)) for i, code in enumerate(codes, 1)]
+        packets = [reply({**series(row), "from": day}) for row in rows]
+        out, err = self.cli(reply(COVERAGE), *packets, args=["--stocks", *codes],
+                            codes=codes, one_day=day, ok=True)
+        self.assertFalse(err)
+        self.assertEqual(out, "".join(f"Published session · adjusted {code} {day} {i} KRW 42 shares\n"
+                                      for i, code in enumerate(codes, 1)))
+
+    def test_few_stocks_accept_one_code_on_a_specific_day(self):
+        day = "2026-12-21"
+        packet = {**series(MONDAY), "from": day, "to": day}
+        out, err = self.cli(reply(COVERAGE), reply(packet), args=["--stocks", "0120G0", "--date", day],
+                            codes=["0120G0"], one_day=day, symbol="000660", ok=True)
+        self.assertFalse(err)
+        self.assertEqual(out, "Published session · adjusted 0120G0 2026-12-21 12.50 KRW 0 shares\n")
+
+    def test_few_stocks_reject_bad_lists_before_coverage(self):
+        for codes in ([], ["005930", "000660", "005930"], ["005930", "0120g0"], ["660"],
+                      ["００５９３０"], ["000001", "000002", "000003", "000004", "000005"]):
+            with self.subTest(codes=codes):
+                self.cli(args=["--stocks", *codes])
+
+    def test_few_stocks_reject_conflicting_options_before_coverage(self):
+        date = ["--date", "2026-12-21"]
+        for extra in (["--market"], ["--stock", "000660"], ["--stocks", "000660"],
+                      ["--symbols-file", "-"], ["--symbols", "000660"], ["--since", "2026-12-18"],
+                      ["--show-available"], ["--if-changed", "last.kosmos"], date + date,
+                      ["--date", "2026-02-29"]):
+            with self.subTest(extra=extra), patch("sys.stdin", io.StringIO("000660\n")):
+                self.cli(args=["--stocks", "005930", *extra])
+
+    def test_few_stocks_stop_at_coverage_for_out_of_range_date(self):
+        for day in ("2026-12-17", "2026-12-24"):
+            with self.subTest(day=day):
+                self.cli(reply(COVERAGE), args=["--stocks", "005930", "000660", "--date", day])
+
+    def test_few_stocks_stop_on_second_failure_without_partial_output(self):
+        codes = ["005930", "0120G0", "000660"]
+        day = "2026-12-21"
+        first = {**series(dict(MONDAY, symbol=codes[0])), "from": day, "to": day}
+        second = {**series(MONDAY), "from": day, "to": day}
+        for fault in (reply(dict(second, count=0, results=[])), reply(dict(second, edition="b"*64)),
+                      reply(dict(second, results=[WEDNESDAY])), reply(first),
+                      reply(dict(second, count=0, results=[], excluded={day: "unavailable"})),
+                      IncompleteRead(b"", 1), TimeoutError(), HTTPError(ROOT, 401, TEST_KEY, {}, None),
+                      HTTPError(ROOT, 429, TEST_KEY, {"Retry-After": "37"}, None)):
+            with self.subTest(fault=fault):
+                _, err = self.cli(reply(COVERAGE), reply(first), fault, codes=codes[:2], one_day=day,
+                                  args=["--stocks", *codes, "--date", day])
+                self.assertIn(f"Stopped at stock 2 for {day}", err)
+                self.assertIn("Verified 1 of 3.", err)
+                self.assertIn("All rows returned by the API still count.", err)
+                self.assertNotIn("still count (", err)
+                if isinstance(fault, HTTPError) and fault.code == 429:
+                    self.assertIn("429", err)
+                    self.assertIn("37", err)
 
     def test_point_lookup_preserves_code_and_requested_day(self):
         for sym, day, row in (("0120G0", "2026-12-21", MONDAY), ("005930", None, WEDNESDAY)):
