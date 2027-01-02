@@ -16,6 +16,8 @@ Read a three-stock sample, look up a Korean issuer with MCP and compare financia
 
 **[Check stock codes with GitHub Copilot CLI, Codex CLI, Claude Code or Gemini CLI · AI로 종목코드 대조](plugins/kosmos-korean-issuers/README.md)** · [VS Code / Cursor](#connect-an-editor)
 
+[Check a watchlist in two requests · 관심 종목 일봉을 두 번의 요청으로 확인하기](#one-market-day) · Stocks Basic
+
 [Get only newer daily closes · 이전 조회일 이후의 종가 받기](#pick-up-after-a-break--마지막-조회일-이후의-일봉만-받기) · Stocks Basic
 
 [Compare up to 20 companies in Python · 관심 기업 20곳까지 재무 비교하기](#compare-a-watchlist) · Stocks Basic
@@ -73,6 +75,31 @@ Compare two companies you follow. Run the first three code cells and enter two s
 1. Enable personal Stocks Basic and set `KOSMOS_API_KEY` privately. Leave `KOSMOS_ORIGIN` unset. 개인용 Stocks Basic을 활성화하고 앱 키는 환경 변수로만 설정하세요. 서버 주소는 기본값을 사용합니다.
 2. Save [latest_close.py](latest_close.py) and run `python3 -I latest_close.py`. 파일을 저장한 폴더에서 실행하세요. 별도 패키지가 필요 없습니다.
 3. For SK hynix, set `KOSMOS_SYMBOL` to `000660` and run again. SK하이닉스는 `000660`으로 다시 실행하세요. 종목코드는 영문자와 앞자리 0을 그대로 유지합니다.
+
+### One market day
+
+**Which stocks in my list have a close for the same day?** Save [new_closes.py](new_closes.py). Activate [personal Stocks Basic](https://kos-mos.kr/signup?view=keys) and set `KOSMOS_API_KEY` in your local environment. Keep the key out of commands and leave `KOSMOS_ORIGIN` unset.
+
+**내 관심 종목에 같은 날의 종가가 모두 있을까?** 위 파일을 저장하고 [개인용 무료 Stocks Basic](https://kos-mos.kr/ko/signup?view=keys)을 활성화하세요. 앱 키는 로컬 환경 변수 `KOSMOS_API_KEY`에만 설정하고 서버 주소는 기본값으로 두세요.
+
+```sh
+python3 -I new_closes.py --market --symbols 005930 000660 0120G0
+```
+
+The script checks coverage, then fetches one day of adjusted prices. It matches codes locally, so checking three stocks takes two requests in total. Stocks Basic allows five requests per 60 seconds across the account. The latest published session can lag the market.
+
+발행 범위와 해당일의 조정 일봉을 한 번씩 요청합니다. 관심 종목은 받은 자료 안에서 찾으므로 세 종목을 조회해도 총 두 번입니다. Basic은 계정 전체에서 60초당 5회까지 요청할 수 있습니다. 최신 발행일이 최근 거래일보다 늦게 갱신될 수 있습니다.
+
+| Output · 출력 | How to read it · 읽는 법 |
+| --- | --- |
+| `Close vs open` | All returned stocks with positive volume, compared with that day's open. 거래량이 양수인 전체 수록 종목의 종가를 당일 시가와 비교합니다. |
+| `KRW` · `shares` | Adjusted close and volume, including reported zeros. 조정 종가와 거래량입니다. 거래량이 0인 행도 그대로 표시합니다. |
+| `excluded` | The source explicitly withheld this row. 이날 자료에서 명시적으로 제외한 종목입니다. |
+| `no row` | No row or exclusion was returned. 자료와 제외 내역 모두 없습니다. 사유는 알 수 없습니다. |
+
+Omit `--symbols` and the codes for totals only. To pick a date, put `YYYY-MM-DD` after `--market`. If the date is unavailable, the script stops without switching dates.
+
+전체 집계만 보려면 `--symbols`부터 뒤를 지우세요. 날짜를 지정하려면 `--market` 바로 뒤에 `YYYY-MM-DD` 형식으로 입력하세요. 해당 날짜에 자료가 없으면 다른 날짜로 바꾸지 않고 종료합니다.
 
 ### Pick up after a break · 마지막 조회일 이후의 일봉만 받기
 

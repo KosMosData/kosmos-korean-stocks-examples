@@ -38,7 +38,7 @@ def reply(data, status=200):
 
 class NewClosesTest(unittest.TestCase):
     def cli(self, *responses, since="2026-12-18", symbol="0120G0", start="2026-12-19",
-            args=None, ok=False, key=TEST_KEY):
+            args=None, ok=False, key=TEST_KEY, market_day=None):
         opts = ["--since", since] if args is None else args
         env = {"KOSMOS_API_KEY": key}
         if symbol is not None:
@@ -59,6 +59,8 @@ class NewClosesTest(unittest.TestCase):
         paths = ["coverage?edition=recent",
                  f"stocks/{symbol or '005930'}?edition=recent&frequency=day&from={start}&to=2026-12-23"]
         self.assertEqual(http.call_count, len(responses))
+        if market_day is not None:
+            paths[1] = f"sessions/{market_day}?edition=recent"
         for call, path in zip(http.call_args_list, paths):
             request = call.args[0]
             self.assertEqual(request.get_method(), "GET")
@@ -69,6 +71,76 @@ class NewClosesTest(unittest.TestCase):
             self.assertEqual(out.getvalue(), "")
             self.assertTrue(err.getvalue().strip())
         return out.getvalue(), err.getvalue()
+
+    def market(self, *responses, day="2026-12-23", args=(), ok=False):
+        return self.cli(*responses, args=["--market", *args], market_day=day, ok=ok)
+
+    def session(self, day="2026-12-23"):
+        rows = [dict(WEDNESDAY, session_date=day, symbol="005930", open="9.9", close="10.00"),
+                dict(WEDNESDAY, session_date=day, symbol="000660", open="13.000"),
+                dict(WEDNESDAY, session_date=day, open="14.25"),
+                dict(MONDAY, session_date=day, symbol="000001", open="12")]
+        return {**META, "from": day, "to": day, "results": rows, "count": 4,
+                "excluded": {"000002": "nonpositive_adjusted_price"}}
+
+    def test_watchlist_one_session_request_separate_unavailable_and_zero_volume(self):
+        codes = ("0120G0", "000001", "005930", "000660", "000002", "000003")
+        out, err = self.market(reply(COVERAGE), reply(self.session()), args=("--symbols", *codes), ok=True)
+        self.assertFalse(err)
+        self.assertEqual(out.splitlines(), [
+            "2026-12-23 Seoul | adjusted | 4 rows | 1 excluded | 1 zero volume",
+            "Close vs open (positive volume): 1 above, 1 below, 1 equal",
+            "0120G0 13 KRW 42 shares",
+            "000001 12.50 KRW 0 shares",
+            "005930 10.00 KRW 42 shares",
+            "000660 13 KRW 42 shares",
+            "000002 excluded",
+            "000003 no row",
+        ])
+
+    def test_market_summary_only_and_specific_date(self):
+        day = "2026-12-21"
+        out, _ = self.market(reply(COVERAGE), reply(self.session(day)), args=(day,), day=day, ok=True)
+        self.assertEqual(len(out.splitlines()), 2)
+        self.assertIn(day, out)
+        self.assertNotIn("005930", out)
+        out, _ = self.market(reply(COVERAGE), reply(self.session()), ok=True)
+        self.assertIn(COVERAGE["last_session"], out)
+        self.assertNotIn("0120G0", out)
+
+    def test_market_validation_before_requests(self):
+        for args in [("2026-02-30",), ("--symbols", "660"), ("--symbols", "0120g0"),
+                     ("--symbols", "005930", "005930"), ("--since", "2026-12-21"),
+                     ("--symbols",), ("--market",), ("--symbols", "005930", "--symbols", "000660")]:
+            with self.subTest(args=args):
+                self.market(args=args)
+        self.cli(args=["--since", "2026-12-21", "--symbols", "005930"])
+
+    def test_market_outside_coverage_and_session_not_published(self):
+        for day in ("2026-12-17", "2026-12-24"):
+            self.market(reply(COVERAGE), args=(day,))
+        self.market(reply(dict(COVERAGE, session_count=0, last_session=None, first_session=None)))
+        day = "2026-12-19"
+        _, err = self.market(reply(COVERAGE), HTTPError(ROOT, 404, TEST_KEY, {}, None), day=day, args=(day,))
+        self.assertIn("404", err)
+        self.assertIn("session", err.lower())
+        _, err = self.market(reply(COVERAGE), HTTPError(ROOT, 429, TEST_KEY, {"Retry-After": "41"}, None))
+        self.assertIn("41 seconds", err)
+
+    def test_invalid_market_response_never_prints_partial_results(self):
+        data = self.session()
+        for change in [{"edition": "b"*64}, {"adjusted": False}, {"to": "2026-12-22"},
+                       {"from": "2026-12-22"}, {"count": 3}, {"count": True},
+                       {"excluded": {"005930": "held"}}, {"excluded": {"660": "held"}},
+                       {"excluded": []}, {"results": [], "count": 0}, {"results": None}]:
+            with self.subTest(change=change):
+                self.market(reply(COVERAGE), reply({**data, **change}))
+        for change in [{"session_date": "2026-12-22"}, {"symbol": "000660"}, {"symbol": "123"},
+                       {"close": "NaN"}, {"volume": "-1"}, {"open": "0"}, {"open": 3},
+                       {"reported_zero_volume": False}]:
+            rows = data["results"][:-1] + [dict(data["results"][-1], **change)]
+            with self.subTest(change=change):
+                self.market(reply(COVERAGE), reply(dict(data, results=rows)), args=("--symbols", "005930"))
 
     def test_weekend_gap_and_reported_zero(self):
         result, _ = self.cli(reply(COVERAGE), reply(series(MONDAY, WEDNESDAY)), ok=True)

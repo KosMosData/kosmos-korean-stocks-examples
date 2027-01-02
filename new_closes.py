@@ -1,4 +1,4 @@
-"""Read adjusted daily closes after a date, up to the latest published session."""
+"""Check one published market session or follow one stock after a date."""
 import argparse
 from datetime import date, timedelta
 from decimal import Decimal
@@ -45,7 +45,25 @@ def get(path):
     return data
 
 
-def new_closes(code, since):
+def valid_code(value):
+    return isinstance(value, str) and re.fullmatch("[0-9A-Z]{6}", value) is not None
+
+
+def decimal_value(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", value):
+        raise ValueError("Expected decimal text.")
+    return Decimal(value)
+
+
+def close_and_volume(row):
+    close = decimal_value(row["close"])
+    volume = decimal_value(row["volume"])
+    if close <= 0 or row.get("reported_zero_volume") is not (volume == 0):
+        raise ValueError("Invalid close or volume.")
+    return close, volume
+
+
+def published_range():
     coverage = get("/api/v1/daily/coverage?edition=recent")
     count = coverage.get("session_count")
     if type(count) is not int or count <= 0:
@@ -55,6 +73,11 @@ def new_closes(code, since):
     if (not parse_day(coverage["from_available"]) <= first <= end <= parse_day(coverage["to_available"])
             or count > (end - first).days + 1 or (count == 1) != (first == end)):
         raise ValueError("Inconsistent coverage.")
+    return coverage, first, end
+
+
+def new_closes(code, since):
+    coverage, first, end = published_range()
     if since > end:
         raise SystemExit(f"Your date is ahead of the published range ending {end}. Check it before retrying.")
     if since == end:
@@ -70,7 +93,7 @@ def new_closes(code, since):
     rows = bars.get("results")
     if (bars.get("from") != start.isoformat() or bars.get("to") != end.isoformat()
             or not isinstance(rows, list) or type(bars.get("count")) is not int
-            or bars["count"] != len(rows) or len(rows) > count):
+            or bars["count"] != len(rows) or len(rows) > coverage["session_count"]):
         raise ValueError("Unexpected series.")
     if bars.get("excluded") != {}:
         raise SystemExit("Check exclusions in this date range. Keep your previous date.")
@@ -86,12 +109,8 @@ def new_closes(code, since):
         day = parse_day(row["session_date"])
         if not (previous < day <= end and day >= first):
             raise ValueError("Unexpected or duplicate session.")
+        close_and_volume(row)
         close, volume = row["close"], row["volume"]
-        if not all(isinstance(v, str) and re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", v)
-                   for v in (close, volume)):
-            raise ValueError("Expected decimal text.")
-        if Decimal(close) <= 0 or row.get("reported_zero_volume") is not (Decimal(volume) == 0):
-            raise ValueError("Invalid close or volume.")
         lines.append(f"Published session · adjusted {code} {day} {close} KRW {volume} shares")
         previous = day
     if previous < end:
@@ -99,21 +118,99 @@ def new_closes(code, since):
     return lines
 
 
+def market_day(requested, symbols):
+    coverage, first, last = published_range()
+    day = requested or last
+    if not first <= day <= last:
+        raise SystemExit(f"Choose a published session from {first} through {last} (Seoul).")
+    stamp = day.isoformat()
+    try:
+        data = get(f"/api/v1/daily/sessions/{stamp}?edition=recent")
+    except HTTPError as error:
+        if error.code != 404:
+            raise
+        if error.fp is not None:
+            error.close()
+        raise SystemExit(f"HTTP 404. No published session found for {stamp}. Check the date.") from None
+
+    if data["edition"] != coverage["edition"]:
+        raise SystemExit("Edition changed. Check coverage again before comparing stocks.")
+    rows, excluded = data["results"], data["excluded"]
+    if (data["from"] != stamp or data["to"] != stamp or not isinstance(rows, list)
+            or type(data["count"]) is not int or data["count"] != len(rows)
+            or not isinstance(excluded, dict) or not rows):
+        raise ValueError("Incomplete session.")
+    for code, reason in excluded.items():
+        if not valid_code(code) or not isinstance(reason, str) or not reason.strip():
+            raise ValueError("Invalid exclusion.")
+
+    # Validate the entire session before showing any totals or requested prices.
+    by_code = {}
+    above = below = equal = zero = 0
+    for row in rows:
+        code = row["symbol"]
+        if (row["session_date"] != stamp or not valid_code(code)
+                or code in by_code or code in excluded):
+            raise ValueError("Invalid session row.")
+        by_code[code] = row
+        close, volume = close_and_volume(row)
+        opening = decimal_value(row["open"])
+        if opening <= 0:
+            raise ValueError("Invalid open.")
+        if volume == 0:
+            zero += 1
+        elif close > opening:
+            above += 1
+        elif close < opening:
+            below += 1
+        else:
+            equal += 1
+
+    lines = [f"{stamp} Seoul | adjusted | {len(rows)} rows | {len(excluded)} excluded | {zero} zero volume",
+             f"Close vs open (positive volume): {above} above, {below} below, {equal} equal"]
+    for code in symbols:
+        if code in by_code:
+            row = by_code[code]
+            lines.append(f"{code} {row['close']} KRW {row['volume']} shares")
+        elif code in excluded:
+            lines.append(f"{code} excluded")
+        else:
+            lines.append(f"{code} no row")
+    return lines
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("--since", action="append", required=True, metavar="YYYY-MM-DD",
-                        help="Last date already checked for this stock, excluded (Seoul time)")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--since", action="append", metavar="YYYY-MM-DD",
+                      help="Last date already checked for KOSMOS_SYMBOL, excluded (Seoul time)")
+    mode.add_argument("--market", nargs="?", const=True, action="append", metavar="YYYY-MM-DD",
+                      help="Summarize one session. Defaults to the latest published date. Ignores KOSMOS_SYMBOL.")
+    parser.add_argument("--symbols", nargs="+", action="append", metavar="CODE",
+                        help="Also check these codes locally within the --market response.")
     args = parser.parse_args()
-    if len(args.since) != 1:
-        parser.error("Specify --since once.")
+    if len(args.since or args.market) != 1:
+        parser.error("Specify one mode once.")
+    value = (args.since or args.market)[0]
     try:
-        since = parse_day(args.since[0])
+        day = None if value is True else parse_day(value)
     except ValueError:
         parser.error("Use a calendar date such as 2026-12-18.")
-    code = os.getenv("KOSMOS_SYMBOL", "005930")
-    if not re.fullmatch("[0-9A-Z]{6}", code):
-        parser.error("Set KOSMOS_SYMBOL to a six-character stock code.")
-    for line in new_closes(code, since):
+    if args.market:
+        if args.symbols and len(args.symbols) != 1:
+            parser.error("Specify --symbols once.")
+        codes = args.symbols[0] if args.symbols else []
+        if not all(map(valid_code, codes)) or len(set(codes)) != len(codes):
+            parser.error("Use distinct six-character codes, e.g. 005930 000660.")
+        lines = market_day(day, codes)
+    else:
+        if args.symbols:
+            parser.error("--symbols requires --market.")
+        code = os.getenv("KOSMOS_SYMBOL", "005930")
+        if not valid_code(code):
+            parser.error("Set KOSMOS_SYMBOL to a six-character stock code.")
+        lines = new_closes(code, day)
+    for line in lines:
         print(line)
 
 
@@ -121,6 +218,8 @@ if __name__ == "__main__":
     try:
         main()
     except HTTPError as error:
+        if error.fp is not None:
+            error.close()
         hints = {401: "Check your key.", 403: "Check access in Keys.",
                  404: "Check the code and available coverage.", 422: "Check the date range.",
                  429: "Wait for the request limit to reset."}
