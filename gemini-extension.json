@@ -1,6 +1,6 @@
 {
   "name": "kosmos-korean-issuers",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Find KOSPI and KOSDAQ companies by Korean or English name or stock code. See their filing period end and source links.",
   "mcpServers": {
     "kosmos-issuers": {
@@ -9,7 +9,10 @@
       "includeTools": [
         "search_korean_issuers",
         "get_korean_issuer"
-      ]
+      ],
+      "headers": {
+        "MCP-Protocol-Version": "2025-11-25"
+      }
     }
   }
 }

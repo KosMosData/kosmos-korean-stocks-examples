@@ -299,11 +299,17 @@ Use one setup per client. The two read-only tools send stock codes or search ter
 /plugin install kosmos-korean-issuers@kosmos-data
 ```
 
-**Gemini CLI** · Install from the source repository.
+**Gemini CLI** · Choose one installation. For company lookup alone, use the [two-tool extension](https://github.com/KosMosData/korean-stocks-mcp). To also get the reconciliation skill, keep `--ref main` in the command below. The Python release archive does not contain the extension.
+
+기업 조회만 필요하면 [조회 전용 확장](https://github.com/KosMosData/korean-stocks-mcp)을 사용하세요. 종목코드 대조 스킬도 쓰려면 아래 명령에 `--ref main`을 포함하세요. 두 가지 중 하나만 설치하세요.
 
 ```sh
 gemini extensions install https://github.com/KosMosData/kosmos-korean-stocks-examples.git --ref main
 ```
+
+Already installed from this repository? Run `gemini extensions update kosmos-korean-issuers`, then `gemini mcp list`. Look for `Connected` next to `kosmos-issuers`. Version 1.0.1 sets the protocol header used in the Gemini CLI 0.74.1 connection check.
+
+이미 이 저장소에서 설치했다면 `gemini extensions update kosmos-korean-issuers`로 갱신하세요. `gemini mcp list`에서 `kosmos-issuers` 옆에 `Connected`가 표시되는지 확인하세요.
 
 **Codex without the plugin · 플러그인 없이 Codex 연결** · Merge [this TOML entry](https://github.com/KosMosData/kosmos-korean-stocks-examples/blob/main/mcp-codex.toml) into your local MCP settings. Keep your other server entries. Restart your client and check for `search_korean_issuers` and `get_korean_issuer`. A client may discover the separate paid stock server's OAuth settings. Skip that sign-in when using the public directory.
 
