@@ -78,6 +78,14 @@ Open **Daily closes** for either verified company. If the dates match, **Compare
 
 확인된 기업마다 **일별 종가**에서 조회 가능 기간을 확인하세요. 두 회사의 보고기간 말일이 같으면 **두 회사 비교**에서 입력한 순서 그대로 이어서 볼 수 있습니다. 웹 조회는 로그인 후 개인용 무료 Stocks Basic을 활성화하면 됩니다.
 
+### Why did yfinance skip the last day? · 한국 주식 일봉에서 마지막 날이 빠졌나요?
+
+To request Samsung Electronics (`005930.KS`) through December 15, use December 16 as the **end date** in `Ticker.history`. A date can be in range even when no row is available. [Change the dates in your browser](https://kos-mos.kr/compare/python-korean-stocks#python-prices) to compare yfinance, pykrx, FinanceDataReader and KosMos.
+
+삼성전자 일봉을 12월 15일까지 받으려면 yfinance의 **종료일**에 12월 16일을 넣습니다. [종목과 날짜를 바꿔 네 도구의 코드 보기](https://kos-mos.kr/ko/compare/python-korean-stocks#python-prices)에서 종료일을 비교해 보세요. 날짜가 범위에 들어가도 그날의 일봉이 없을 수 있습니다.
+
+[Check your returned dates in Colab · 받은 날짜 대조하기](https://colab.research.google.com/github/KosMosData/kosmos-korean-stocks-examples/blob/main/yfinance-dates.ipynb) · [Jupyter notebook · 노트북 원본](yfinance-dates.ipynb)
+
 ### What’s the latest published close? · 마지막 발행일의 종가 조회
 
 [Enter a key for one session in zsh or Bash · zsh 또는 Bash에서 키를 일시적으로 입력하기](#compare-companies-and-read-dart-filings)
