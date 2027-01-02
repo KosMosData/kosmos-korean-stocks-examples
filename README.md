@@ -1,6 +1,6 @@
 # Korean stocks in Python · 한국 주식 데이터 실습
 
-[Install the Python client · Python 설치](#python-install)  ·  [Latest published close · 최근 수정종가](#published-close)
+[Install the Python client · Python 설치](#python-install)  ·  [Latest published close · 최근 수정종가](#published-close)  ·  [Postman Runner · 날짜 자동 선택](#postman-close)
 
 **[Get Samsung’s adjusted close in Colab · Colab에서 삼성전자 수정종가 조회하기](https://colab.research.google.com/github/KosMosData/kosmos-korean-stocks-examples/blob/main/daily-close.ipynb)** · Free personal Stocks Basic key required · 개인용 무료 앱 키 필요
 
@@ -340,6 +340,24 @@ When a request returns 429, check the retry interval before trying again. A 403 
 **Compare balance sheets** always compares Samsung Electronics and SK hynix. **Filings by stock code** can be empty for a given publication date. For HTTP 429, wait for the time in `Retry-After` before resending.
 
 **Compare balance sheets**는 삼성전자와 SK하이닉스를 고정 비교합니다. **Filings by stock code**는 해당 게시일에 공시가 없으면 0건으로 나옵니다. HTTP 429가 뜨면 `Retry-After`에 표시된 시간만큼 기다렸다가 다시 보내세요.
+
+<a id="postman-close"></a>
+
+### Latest close in Postman · Postman으로 최근 수정종가 조회하기
+
+[Import the two-request collection · 요청 2개짜리 실습 파일 가져오기](https://raw.githubusercontent.com/KosMosData/kosmos-korean-stocks-examples/main/daily-close.postman_collection.json)
+
+1. Import the link above into a private workspace. In [Keys](https://kos-mos.kr/signup?view=keys), enable free personal Stocks Basic. Use your existing app key or create one if needed. Keep it in the selected environment’s local `KOSMOS_API_KEY` value. Never share it.
+2. Keep `code` as `005930` for Samsung Electronics or set it to another six-character stock code. In Collection Runner, run both requests in order for **one iteration**. Each request counts toward your limit.
+3. After both checks pass, open **Daily bar by stock code** in the run results. Read `session_date` and `close` in `results[0]`. This is the adjusted close in KRW on the latest published market date, which can lag the market.
+
+1. 위 링크를 비공개 워크스페이스로 가져오세요. [키 관리](https://kos-mos.kr/ko/signup?view=keys)에서 무료 개인용 Stocks Basic을 활성화하세요. 기존 앱 키를 쓰고, 없을 때만 발급하세요. 선택한 환경의 `KOSMOS_API_KEY` 로컬 값에만 넣고 공유하지 마세요.
+2. 삼성전자는 기본값 `005930`을 그대로 쓰세요. 다른 종목은 `code`에 앞자리 0과 영문자를 포함해 여섯 글자로 입력하세요. Collection Runner에서 요청 두 개를 순서대로 **한 번** 실행하세요. 각각 호출 한도에 포함됩니다.
+3. 두 검사가 모두 통과하면 실행 결과에서 **Daily bar by stock code**를 열고 `results[0]`의 `session_date`와 `close`를 확인하세요. 마지막으로 발행된 시장 거래일의 원화 수정종가이며, 가장 최근 거래일보다 늦을 수 있습니다.
+
+The market date comes from **Daily coverage** in this run. If the stock has no row, leave the close blank. If the edition changes, rerun both requests. For HTTP 429, wait for `Retry-After` first.
+
+실행할 때마다 **Daily coverage**에서 거래일을 가져옵니다. 해당 종목의 일봉이 없으면 종가를 비워 두세요. 판본이 바뀌면 두 요청을 다시 실행하세요. HTTP 429가 뜨면 `Retry-After`에 표시된 시간이 지난 뒤 실행하세요.
 
 ### Get one daily close in Postman · Postman으로 하루치 종가 조회하기
 
