@@ -110,6 +110,47 @@ class NewClosesTest(unittest.TestCase):
             _, msg = request(HTTPError(ROOT, 429, TEST_KEY, headers, io.BytesIO(TEST_KEY.encode())))
             self.assertIn(match, msg)
 
+    def test_first_close_distinguishes_no_row_and_exclusion(self):
+        day = COVERAGE["last_session"]
+        packet = {**series(), "from": day}
+        for excluded, hint in (({}, "No row"), ({day: TEST_KEY}, "excluded")):
+            _, err = self.cli(reply(COVERAGE), reply(dict(packet, excluded=excluded)),
+                              first=True, start=day, args=[])
+            self.assertIn(hint, err)
+            self.assertIn("0120G0", err)
+            self.assertIn(day, err)
+            self.assertIn("Keep your previous date", err)
+
+    def test_first_close_does_not_treat_malformed_data_as_missing(self):
+        day = COVERAGE["last_session"]
+        empty = {**series(), "from": day}
+        for fields in ({"excluded": []}, {"excluded": None}, {"excluded": {"2026-12-21": "hold"}},
+                       {"excluded": {day: True}}, {"excluded": {day: " "}}, {"count": False},
+                       {"results": None}, {"from": "2026-12-21"}, {"currency": "USD"},
+                       {"volume_unit": "lots"}, {"adjusted": False}, {"frequency": "month"},
+                       {"count": 1, "results": [WEDNESDAY], "excluded": {day: "hold"}},
+                       {"count": 2, "results": [WEDNESDAY, WEDNESDAY]}):
+            with self.subTest(fields=fields):
+                _, err = self.cli(reply(COVERAGE), reply({**empty, **fields}), first=True,
+                                  start=day, args=[])
+                self.assertIn("Check", err)
+                self.assertNotIn("Keep your previous date", err)
+                self.assertNotIn("No row", err)
+                self.assertNotIn("excluded", err)
+
+    def test_first_close_404_identifies_the_request_without_retrying(self):
+        def missing():
+            return HTTPError(ROOT, 404, TEST_KEY, {}, io.BytesIO(TEST_KEY.encode()))
+
+        _, err = self.cli(missing(), first=True, args=[])
+        self.assertIn("HTTP 404", err)
+        self.assertIn("coverage", err)
+        self.assertNotIn("0120G0", err)
+        day = COVERAGE["last_session"]
+        _, err = self.cli(reply(COVERAGE), missing(), first=True, start=day, args=[])
+        for value in ("HTTP 404", "KOSMOS_SYMBOL", "0120G0", day, "recent"):
+            self.assertIn(value, err)
+
     def one(self, *responses, code="0120G0", day="2026-12-21", ok=False):
         opts = ["--stock", code] + (["--date", day] if day else [])
         return self.cli(*responses, args=opts, ok=ok, symbol="000660",

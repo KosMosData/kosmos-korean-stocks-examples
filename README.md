@@ -82,6 +82,10 @@ Open **Daily closes** for either verified company. If the dates match, **Compare
 2. Save [latest_close.py](latest_close.py) and run `python3 -I latest_close.py`. 파일을 저장한 폴더에서 실행하세요. 별도 패키지가 필요 없습니다.
 3. For SK hynix, set `KOSMOS_SYMBOL` to `000660` and run again. SK하이닉스는 `000660`으로 다시 실행하세요. 종목코드는 영문자와 앞자리 0을 그대로 유지합니다.
 
+No row means the response contained neither a price nor an exclusion for that date. An excluded date was explicitly left out. In both cases, keep your last verified date.
+
+No row는 해당 날짜에 가격과 제외 기록이 모두 없다는 뜻입니다. excluded는 해당 날짜의 자료가 명시적으로 제외됐다는 뜻입니다. 두 경우 모두 마지막으로 확인한 날짜를 유지하세요.
+
 ### One market day
 
 **Which stocks in my list have a close for the same day?** Save [new_closes.py](new_closes.py). Activate [personal Stocks Basic](https://kos-mos.kr/signup?view=keys) and set `KOSMOS_API_KEY` in your local environment. Keep the key out of commands and leave `KOSMOS_ORIGIN` unset.

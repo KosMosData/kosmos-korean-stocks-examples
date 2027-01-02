@@ -21,7 +21,7 @@ if not (server.scheme == "https" or
         (server.scheme == "http" and server.hostname == "127.0.0.1")):
     raise SystemExit("Use HTTPS for your trusted KosMos server.")
 
-def get(path):
+def get(path, *, not_found="Check the code and available coverage."):
     request = Request(origin + path)
     request.add_unredirected_header("Authorization", "Bearer " + key)
     try:
@@ -33,7 +33,7 @@ def get(path):
         if error.fp is not None:
             error.close()
         hints = {401: "Check your app key.", 403: "Check API access in Keys.",
-                 404: "Check the code and available coverage.",
+                 404: not_found,
                  422: "Check the date range.", 429: "Wait for the limit to reset."}
         if error.code == 429 and error.headers:
             rows = error.headers.get("X-KosMos-Daily-Rows-Remaining", "")
@@ -53,7 +53,8 @@ symbol = os.getenv("KOSMOS_SYMBOL", "005930")
 if not re.fullmatch(r"[0-9A-Z]{6}", symbol):
     raise SystemExit("Use a six-character stock code, including leading zeros.")
 
-coverage = get("/api/v1/daily/coverage?edition=recent")
+coverage = get("/api/v1/daily/coverage?edition=recent",
+               not_found="Check the server address and recent coverage endpoint.")
 if not isinstance(coverage, dict):
     raise SystemExit("Check the coverage response.")
 day = coverage.get("last_session")
@@ -64,21 +65,31 @@ try:
     day = date.fromisoformat(day).isoformat()
 except (TypeError, ValueError):
     raise SystemExit("Check the published date.") from None
-bars = get(f"/api/v1/daily/stocks/{symbol}?edition=recent&frequency=day&from={day}&to={day}")
+bars = get(f"/api/v1/daily/stocks/{symbol}?edition=recent&frequency=day&from={day}&to={day}",
+           not_found=f"{symbol} on {day}. Check KOSMOS_SYMBOL and coverage in the recent edition.")
 if not isinstance(bars, dict):
     raise SystemExit("Check the daily response.")
 if bars.get("source_edition") != "recent" or bars.get("edition") != coverage["edition"]:
     raise SystemExit("Edition changed. Check coverage again.")
-rows = bars.get("results")
-if (type(bars.get("count")) is not int or bars["count"] != 1
-        or not isinstance(rows, list) or len(rows) != 1 or bars.get("excluded") != {}):
-    raise SystemExit("No unique bar for this stock on the published date.")
-row = rows[0]
-if (not isinstance(row, dict) or row.get("symbol") != symbol or row.get("session_date") != day
-        or bars.get("from") != day or bars.get("to") != day
+if (bars.get("from") != day or bars.get("to") != day
         or bars.get("frequency") != "day" or bars.get("adjusted") is not True
         or bars.get("currency") != "KRW" or bars.get("volume_unit") != "shares"):
-    raise SystemExit("Check the stock, date and units.")
+    raise SystemExit("Check the date and units.")
+rows = bars.get("results")
+excluded = bars.get("excluded")
+if (not isinstance(rows, list) or type(bars.get("count")) is not int
+        or bars["count"] != len(rows) or len(rows) > 1 or not isinstance(excluded, dict)):
+    raise SystemExit("Check the daily response.")
+if excluded:
+    reason = excluded.get(day)
+    if rows or len(excluded) != 1 or not isinstance(reason, str) or not reason.strip():
+        raise SystemExit("Check the daily response.")
+    raise SystemExit(f"{symbol} was excluded on {day}. Keep your previous date.")
+if not rows:
+    raise SystemExit(f"No row for {symbol} on {day}. Keep your previous date.")
+row = rows[0]
+if not isinstance(row, dict) or row.get("symbol") != symbol or row.get("session_date") != day:
+    raise SystemExit("Check the stock and date.")
 try:
     close, volume = Decimal(row["close"]), Decimal(row["volume"])
 except (KeyError, TypeError, ValueError, InvalidOperation):
