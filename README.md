@@ -14,6 +14,8 @@ Read a three-stock sample, look up a Korean issuer with MCP and compare financia
 
 [Open the Postman collection · Postman에서 삼성전자 조회하기](https://www.postman.com/kosmosdata-5261276/kosmos-korean-stocks/collection/eg8rnle/kosmos-korean-stocks) · [Set up an AI tool](https://kos-mos.kr/korean-stocks/mcp) · [AI 도구 연결 방법](https://kos-mos.kr/ko/korean-stocks/mcp)
 
+**[Check a list in Codex CLI or Claude Code · AI로 종목코드 대조](plugins/kosmos-korean-issuers/README.md)** · [VS Code / Cursor](#connect-an-editor)
+
 [Get only newer daily closes · 이전 조회일 이후의 종가 받기](#pick-up-after-a-break--마지막-조회일-이후의-일봉만-받기) · Stocks Basic
 
 [Compare up to 20 companies in Python · 관심 기업 20곳까지 재무 비교하기](#compare-a-watchlist) · Stocks Basic
@@ -261,11 +263,30 @@ Check that the returned code is `000660` for SK hynix. For a missing profile (40
 
 SK하이닉스라면 결과 첫 열이 `000660`인지 확인하세요. 404가 나오면 코드와 공시 수록 범위를 확인하세요. 키를 명령이나 공개 문의에 붙여 넣지 마세요.
 
+### Connect an editor
+
+Open your editor’s setup screen, check the address `https://kos-mos.kr/mcp/issuers`, and confirm only if you want to connect. Already connected? Skip this step. These links configure the two public lookup tools.
+
+사용 중인 편집기에서 위 서버 주소를 확인한 뒤 연결을 선택하세요. 이미 연결했다면 건너뛰세요. 아래 링크는 기업 검색과 코드 조회 도구를 연결합니다.
+
+| Editor · 편집기 | Open setup · 설정 열기 | Manual setup · 직접 설정 |
+| --- | --- | --- |
+| VS Code | [Open in VS Code · VS Code에서 열기](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522kosmos-korean-stocks%2522%252C%2522type%2522%253A%2522http%2522%252C%2522url%2522%253A%2522https%253A%252F%252Fkos-mos.kr%252Fmcp%252Fissuers%2522%257D) | [VS Code JSON](mcp-vscode.json) |
+| Cursor | [Open in Cursor · Cursor에서 열기](https://cursor.com/install-mcp?name=kosmos-korean-stocks&config=eyJ1cmwiOiJodHRwczovL2tvcy1tb3Mua3IvbWNwL2lzc3VlcnMifQ%3D%3D) | [Cursor JSON](mcp-cursor.json) |
+
 ### Connect an MCP client
 
 Add `https://kos-mos.kr/mcp/issuers` as a Streamable HTTP server. This directory requires no key. Try this prompt.
 
 > Look up 005930 with get_korean_issuer. Give the company, market at the reporting date, period_end, profile_url, attribution.citation and source_url. If there is no match, say so.
+
+### Check stock codes in your editor
+
+**[Codex CLI and Claude Code setup · 설치와 첫 대조](plugins/kosmos-korean-issuers/README.md)**
+
+> Check 005930.KS, 005930.KQ and 5930. Which rows have conflicting markets, repeated codes or missing digits?
+>
+> 005930.KS, 005930.KQ, 5930을 대조해서 공시 시장이 다른 행, 중복 행, 자릿수가 부족한 행을 알려 줘.
 
 ### Claude Code, Gemini CLI and Codex
 
@@ -284,7 +305,7 @@ Use one setup per client. The two read-only tools send stock codes or search ter
 gemini extensions install https://github.com/KosMosData/kosmos-korean-stocks-examples.git --ref main
 ```
 
-**Codex** · Merge [this TOML entry](https://github.com/KosMosData/kosmos-korean-stocks-examples/blob/main/mcp-codex.toml) into your local MCP settings. Keep your other server entries. Restart your client and check for `search_korean_issuers` and `get_korean_issuer`. A client may discover the separate paid stock server's OAuth settings. Skip that sign-in when using the public directory.
+**Codex without the plugin · 플러그인 없이 Codex 연결** · Merge [this TOML entry](https://github.com/KosMosData/kosmos-korean-stocks-examples/blob/main/mcp-codex.toml) into your local MCP settings. Keep your other server entries. Restart your client and check for `search_korean_issuers` and `get_korean_issuer`. A client may discover the separate paid stock server's OAuth settings. Skip that sign-in when using the public directory.
 
 Try asking in Korean or English. “Find 삼성전자 with search_korean_issuers on KOSPI, then check 005930 with get_korean_issuer. Cite the period end and original source.” If you see a different company, check the six-character code and market before continuing.
 

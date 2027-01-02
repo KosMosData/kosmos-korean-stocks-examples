@@ -1,7 +1,7 @@
 {
   "name": "kosmos-korean-issuers",
-  "version": "1.0.0",
-  "description": "Find a Korean issuer by name or six-character code. Check the reporting period, market and public sources.",
+  "version": "1.1.0",
+  "description": "Look up Korean issuers and reconcile a list of stock codes with filing markets. Check duplicate rows, market suffixes and reporting dates.",
   "author": {
     "name": "KosMos",
     "url": "https://kos-mos.kr"

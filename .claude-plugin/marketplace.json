@@ -7,7 +7,7 @@
     {
       "name": "kosmos-korean-issuers",
       "source": "./plugins/kosmos-korean-issuers",
-      "description": "Check KOSPI and KOSDAQ issuers and filing sources by name or stock code."
+      "description": "Check Korean stock codes against dated filings, flag duplicate rows and compare .KS and .KQ market suffixes."
     }
   ],
   "metadata": {
